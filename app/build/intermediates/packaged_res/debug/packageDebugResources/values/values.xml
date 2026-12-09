@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#FF9FB2D8</color>
+    <color name="bg">#FF16171A</color>
+    <color name="card_bg">#FF22242A</color>
+    <color name="text_dim">#FF8B9099</color>
+    <color name="text_primary">#FFE9E6DF</color>
+    <string name="app_name" translatable="false">Расписание ИШНК</string>
+    <string name="btn_back">Назад</string>
+    <string name="btn_save">Сохранить</string>
+    <string name="channel_desc">Предупреждение за 15 минут до каждой пары</string>
+    <string name="channel_name">Напоминания о парах</string>
+    <string name="empty_day">На этот день занятий не запланировано</string>
+    <string name="group_segment_label">Сегмент группы (часть адреса сайта)</string>
+    <string name="hint_group_segment">550</string>
+    <string name="load_error">Не удалось загрузить расписание.\nПроверьте интернет и попробуйте ещё раз.</string>
+    <string name="notify_body">15 минут до занятия — успей собраться.</string>
+    <string name="notify_body_time">Следующая пара примерно в %s.</string>
+    <string name="notify_title">%s пара скоро начнётся</string>
+    <string name="own_subgroup_label">Своя подгруппа</string>
+    <string name="settings_title">Настройки</string>
+    <string name="status_current">Идёт сейчас</string>
+    <string name="subgroup_common">Все вместе</string>
+    <string name="subgroup_one">Подгруппа 1</string>
+    <string name="subgroup_two">Подгруппа 2</string>
+    <string name="today">Сегодня</string>
+    <string name="widget_name">Расписание ИШНК</string>
+    <string name="widget_tomorrow_first">Завтра в %1$s — %2$s</string>
+    <string name="widget_tomorrow_none">Завтра занятий нет</string>
+    <style name="Theme.IshnkSchedule" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">@color/bg</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="colorSurface">@color/card_bg</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_dim</item>
+    </style>
+</resources>

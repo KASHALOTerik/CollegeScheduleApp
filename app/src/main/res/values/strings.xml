@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Расписание ИШНК</string>
+    <string name="today">Сегодня</string>
+
+    <string name="load_error">Не удалось загрузить расписание.\nПроверьте интернет и попробуйте ещё раз.</string>
+    <string name="empty_day">На этот день занятий не запланировано</string>
+    <string name="status_current">Идёт сейчас</string>
+    <string name="subgroup_common">Все вместе</string>
+
+    <string name="notify_title">%s пара скоро начнётся</string>
+    <string name="notify_body">15 минут до занятия — успей собраться.</string>
+    <string name="notify_body_time">Следующая пара примерно в %s.</string>
+    <string name="channel_name">Напоминания о парах</string>
+    <string name="channel_desc">Предупреждение за 15 минут до каждой пары</string>
+
+    <string name="widget_tomorrow_first">Завтра в %1$s — %2$s</string>
+    <string name="widget_tomorrow_none">Завтра занятий нет</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="group_segment_label">Сегмент группы (часть адреса сайта)</string>
+    <string name="hint_group_segment">550</string>
+    <string name="own_subgroup_label">Своя подгруппа</string>
+    <string name="subgroup_one">Подгруппа 1</string>
+    <string name="subgroup_two">Подгруппа 2</string>
+    <string name="btn_save">Сохранить</string>
+    <string name="btn_back">Назад</string>
+</resources>
