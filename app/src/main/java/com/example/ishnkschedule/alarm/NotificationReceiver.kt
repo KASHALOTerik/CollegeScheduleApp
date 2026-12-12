@@ -7,11 +7,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.example.ishnkschedule.R
+import com.example.ishnkschedule.cache.ScheduleCache
 import com.example.ishnkschedule.model.minutesToHHmm
 import com.example.ishnkschedule.ui.MainActivity
 
 /**
- * Показывает уведомление-напоминание «Пара N через 15 минут».
+ * Показывает уведомление-напоминание за 15 минут до каждой пары.
+ * Текст строится по реальной паре дня (дата + номер пары из extras):
+ * время начала и предмет берутся из кэша, а не из первой пары дня.
  * Тап открывает приложение на нужную дату.
  */
 class NotificationReceiver : BroadcastReceiver() {
@@ -29,13 +32,24 @@ class NotificationReceiver : BroadcastReceiver() {
 
         ensureChannel(context)
 
-        val title = context.getString(R.string.notify_title, roman(pairNumber))
-        val timeHint = ScheduleTimeLocator.firstStartMinute(context, dateIso)
-            ?.let { minutesToHHmm(it) } ?: ""
-        val text = if (timeHint.isEmpty()) {
-            context.getString(R.string.notify_body)
+        // Ищем конкретную пару дня по её номеру; если пары нет в кэше — нейтральный текст.
+        val lesson = ScheduleCache.load(context, dateIso)?.firstOrNull { it.pairNumber == pairNumber }
+        val subjectText = lesson?.subject.takeUnless { it.isNullOrBlank() }
+
+        val title: String
+        val text: String
+        if (lesson != null && subjectText != null) {
+            title = context.getString(R.string.notify_next_title,
+                roman(pairNumber), minutesToHHmm(lesson.startTimeMin))
+            // Номер аудитории первой подгруппы с указанной аудиторией.
+            val room = lesson.subgroups.orEmpty()
+                .firstOrNull { !it.room.isNullOrBlank() }?.room
+            text = if (room != null) context.getString(R.string.notify_next_body, subjectText, room)
+                else subjectText.toString()
         } else {
-            context.getString(R.string.notify_body_time, timeHint)
+            // Пара не найдена или предмет пуст — не утверждаем конкретное время.
+            title = context.getString(R.string.notify_title, roman(pairNumber))
+            text = context.getString(R.string.notify_body)
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -74,11 +88,4 @@ class NotificationReceiver : BroadcastReceiver() {
         ).apply { description = context.getString(R.string.channel_desc) }
         nm.createNotificationChannel(channel)
     }
-}
-
-/** Время первой пары дня — для текста уведомления. */
-object ScheduleTimeLocator {
-    fun firstStartMinute(context: Context, dateIso: String): Int? =
-        com.example.ishnkschedule.cache.ScheduleCache.load(context, dateIso)
-            ?.minByOrNull { it.startTimeMin }?.startTimeMin
 }

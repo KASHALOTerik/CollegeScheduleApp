@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Периодическое обновление делаем сами через AlarmManager, поэтому системный
-     таймер отключаем (updatePeriodMillis=0): на некоторых оболочках он троттлит тик. -->
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/widget_view"
-    android:minWidth="180dp"
-    android:minHeight="120dp"
-    android:updatePeriodMillis="0" />

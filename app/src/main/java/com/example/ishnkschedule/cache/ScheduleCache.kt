@@ -23,6 +23,8 @@ object ScheduleCache {
     // ---------- сохранение / загрузка ----------
 
     fun save(context: Context, dateIso: String, lessons: List<Lesson>) {
+        // Дата дня в формате YYYYMMDD — пишем её в каждой записи как «dateIso».
+        val dayInt = dayIntOf(dateIso)
         val arr = JSONArray()
         for (l in lessons) {
             val o = JSONObject().apply {
@@ -31,6 +33,12 @@ object ScheduleCache {
                 put("en", l.endTimeMin)
                 put("s", l.subject)
                 put("t", l.topic)
+                // Новая схема перемены: «ba» — длительность перемены ПОСЛЕ пары,
+                // null → ключ просто не пишем. При overwrite старого кэша дня
+                // весь JSON заменяется целиком (putString поверх old), поэтому
+                // устаревшие «dateIso»/«ba» сами исчезают вместе со старым значением.
+                if (l.breakAfterMin != null) put("ba", l.breakAfterMin)
+                put("dateIso", if (l.date > 0) l.date else dayInt)
                 val sg = JSONArray()
                 for (g in l.subgroups) {
                     sg.put(JSONObject().apply {
@@ -54,6 +62,7 @@ object ScheduleCache {
     /** null — если запись отсутствует или повреждена. */
     fun load(context: Context, dateIso: String): List<Lesson>? {
         val json = prefs(context).getString(key(dateIso), null) ?: return null
+        val dayInt = dayIntOf(dateIso) // YYYYMMDD этого дня — дата каждой пары
         return try {
             val arr = JSONArray(json)
             val list = mutableListOf<Lesson>()
@@ -79,7 +88,12 @@ object ScheduleCache {
                         endTimeMin = o.getInt("en"),
                         subject = o.optString("s", ""),
                         topic = o.optString("t", ""),
-                        subgroups = subgroups
+                        subgroups = subgroups,
+                        // date: сначала из записи, иначе — из ключа дня (YYYYMMDD),
+                        // чтобы UI мог сравнить дату пары с сегодняшним днём.
+                        date = o.optInt("dateIso", dayInt),
+                        // ba отсутствующий / null → перемены нет
+                        breakAfterMin = if (o.has("ba")) o.getInt("ba") else null
                     )
                 )
             }
@@ -126,6 +140,14 @@ object ScheduleCache {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** «2026-12-09» → Int YYYYMMDD (20261209); дата не распознана → 0. */
+    private fun dayIntOf(dateIso: String): Int {
+        val c = parseDateIso(dateIso) ?: return 0
+        return c.get(Calendar.YEAR) * 10000 +
+            (c.get(Calendar.MONTH) + 1) * 100 +
+            c.get(Calendar.DAY_OF_MONTH)
     }
 
     fun currentMinuteOfDay(): Int {

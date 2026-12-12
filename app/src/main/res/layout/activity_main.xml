@@ -16,14 +16,6 @@
         android:paddingTop="14dp"
         android:paddingBottom="6dp">
 
-        <ImageButton
-            android:id="@+id/btn_prev_day"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/load_error"
-            android:src="@drawable/ic_chevron_left" />
-
         <TextView
             android:id="@+id/date_label"
             android:layout_width="0dp"
@@ -33,14 +25,6 @@
             android:maxLines="2"
             android:textColor="@color/text_primary"
             android:textSize="16sp" />
-
-        <ImageButton
-            android:id="@+id/btn_next_day"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/empty_day"
-            android:src="@drawable/ic_chevron_right" />
 
         <ImageButton
             android:id="@+id/btn_settings"

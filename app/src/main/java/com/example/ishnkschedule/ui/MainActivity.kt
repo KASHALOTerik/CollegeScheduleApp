@@ -3,7 +3,6 @@ package com.example.ishnkschedule.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.GestureDetector
@@ -26,6 +25,7 @@ import com.example.ishnkschedule.model.status
 import com.example.ishnkschedule.net.ScheduleFetcher
 import com.example.ishnkschedule.parse.DayPageParser
 import com.example.ishnkschedule.widget.WidgetRefresher
+import com.example.ishnkschedule.widget.WidgetUpdateReceiver
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -68,6 +68,10 @@ class MainActivity : AppCompatActivity() {
         progress = findViewById(R.id.progress)
         scroll = findViewById(R.id.scroll)
 
+        // Каждое открытие приложения гарантирует, что 60-секундный тикер виджета
+        // запущен (иначе после установки без перезагрузки счётчик «до звонка» стоит).
+        runCatching { WidgetUpdateReceiver.scheduleTicker(applicationContext) }
+
         // Перевод дня свайпом: флип влево → следующий день, вправо → предыдущий.
         val swipeThresholdPx = 72 * resources.displayMetrics.density.toInt()
         val daySwipeDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -85,10 +89,14 @@ class MainActivity : AppCompatActivity() {
         })
         scroll.setOnTouchListener { _, event -> daySwipeDetector.onTouchEvent(event) }
 
-        // Navigation buttons.
-        findViewById<ImageButton>(R.id.btn_prev_day).setOnClickListener { shiftDay(-1) }
-        findViewById<ImageButton>(R.id.btn_next_day).setOnClickListener { shiftDay(1) }
-        findViewById<TextView>(R.id.btn_today).setOnClickListener { showDate(ScheduleCache.todayIso()) }
+        // Кнопки «Сегодня» и настроек. Дни переключаются свайпом.
+        findViewById<TextView>(R.id.btn_today).setOnClickListener {
+            val target = ScheduleCache.todayIso()
+            if (target != currentDateIso) {
+                // Направление подсказываем сравнением ISO-дат; при совпадении — без анимации.
+                changeDay(target, if (target < currentDateIso) -1 else 1)
+            }
+        }
         findViewById<ImageButton>(R.id.btn_settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -101,7 +109,26 @@ class MainActivity : AppCompatActivity() {
     private fun shiftDay(delta: Int) {
         val cal = ScheduleCache.parseDateIso(currentDateIso) ?: return
         cal.add(Calendar.DAY_OF_MONTH, delta)
-        showDate(formatIso(cal))
+        changeDay(formatIso(cal), delta)
+    }
+
+    /**
+     * Плавная смена дня: старый контент растворяется, новый день появляется.
+     * Логика загрузки не меняется — network-first внутри [showDate].
+     * [direction]: +1 — вперёд (новый день въезжает слева), -1 — назад (справа).
+     */
+    private fun changeDay(dateIso: String, direction: Int) {
+        val fadeMs = 200L
+        val shiftPx = 24f * resources.displayMetrics.density
+        scroll.animate().alpha(0f).setDuration(fadeMs / 2).withEndAction {
+            showDate(dateIso)
+            when {
+                direction > 0 -> scroll.translationX = -shiftPx   // вперёд — вход слева
+                direction < 0 -> scroll.translationX = shiftPx    // назад — вход справа
+                else -> scroll.translationX = 0f                 // без сдвига, только fade
+            }
+            scroll.animate().alpha(1f).translationX(0f).setDuration(fadeMs / 2).start()
+        }.start()
     }
 
     /** Load + render [dateIso]. */
@@ -159,15 +186,33 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        for (lesson in lessons.sortedBy { it.pairNumber }) {
+        val sorted = lessons.sortedBy { it.pairNumber }
+        // Сегодняшний день в формате YYYYMMDD — для сравнения с полями date у пар.
+        val todayYmd = ScheduleCache.todayIso().replace("-", "").toInt()
+
+        // Ближайшая ещё не начавшаяся пара дня — подсвечивается рамкой (см. bindRow:
+        // рамка показывается только если пара реально из сегодняшнего дня).
+        val nextPairIndex = sorted.indexOfFirst { it.status(nowMin) == LessonStatus.FUTURE }
+
+        for ((index, lesson) in sorted.withIndex()) {
             val row = layoutInflater.inflate(R.layout.item_lesson, lessonList, false)
-            bindRow(row, lesson, ownSubgroup, nowMin)
+            bindRow(row, lesson, ownSubgroup, nowMin, todayYmd, index == nextPairIndex)
             lessonList.addView(row)
+
+            // Перемена рисуется строго ПОСЛЕ пары, к которой привязан breakAfterMin
+            // (на сайте она идёт после этой пары). Небольшая тусклая плашка без статуса.
+            val gapMin = lesson.breakAfterMin ?: 0
+            if (gapMin > 0) {
+                val plate = layoutInflater.inflate(R.layout.item_break, lessonList, false)
+                plate.findViewById<TextView>(R.id.break_text).text =
+                    getString(R.string.break_plate, gapMin)
+                lessonList.addView(plate)
+            }
         }
     }
 
     /** Fill one [R.layout.item_lesson] view. */
-    private fun bindRow(row: View, lesson: Lesson, ownSubgroup: Int, nowMin: Int) {
+    private fun bindRow(row: View, lesson: Lesson, ownSubgroup: Int, nowMin: Int, todayYmd: Int, isNextPair: Boolean) {
         val timeView = row.findViewById<TextView>(R.id.lesson_time)
         val pairView = row.findViewById<TextView>(R.id.lesson_pair)
         val subjectView = row.findViewById<TextView>(R.id.lesson_subject)
@@ -177,24 +222,48 @@ class MainActivity : AppCompatActivity() {
 
         // Время пары с указанием конца: «08:30 – 09:50».
         timeView.text = "${minutesToHHmm(lesson.startTimeMin)} – ${minutesToHHmm(lesson.endTimeMin)}"
-        pairView.text = romanPairNumber(lesson.pairNumber) + " пара"
+        // Номер пары: римскими и обычными цифрами — «II пара · 2».
+        pairView.text = getString(R.string.pair_label, romanPairNumber(lesson.pairNumber), lesson.pairNumber)
         subjectView.text = lesson.subject
         topicView.text = lesson.topic
         topicView.visibility = if (lesson.topic.isBlank()) View.GONE else View.VISIBLE
 
-        val st = lesson.status(nowMin)
         val accent = androidx.core.content.ContextCompat.getColor(this, R.color.accent)
+        val dim = androidx.core.content.ContextCompat.getColor(this, R.color.text_dim)
         val cardBg = androidx.core.content.ContextCompat.getColor(this, R.color.card_bg)
 
-        // Status styling.
-        when (st) {
-            LessonStatus.PAST -> row.alpha = 0.55f
-            LessonStatus.CURRENT -> {
-                statusView.text = getString(R.string.status_current)
-                statusView.setBackgroundColor(accent)
-                row.setBackgroundColor(cardBg)
+        // Принадлежность дня важнее «времени суток»: статусы и рамка показываются только
+        // для пар сегодняшнего дня. Прошлые дни — тусклые без всяких статусов.
+        // date == 0 (неизвестно) трактуем как «не сегодня»: рисуем обычную карточку.
+        val st = lesson.status(nowMin)
+        val isPastDay = lesson.date > 0 && lesson.date < todayYmd
+
+        if (isPastDay) {
+            row.alpha = 0.45f
+        } else if (lesson.date == todayYmd) {
+            // Сегодня: статусы и подсветка ближайшей пары работают как обычно.
+            when (st) {
+                LessonStatus.PAST -> row.alpha = 0.55f
+                LessonStatus.CURRENT -> {
+                    statusView.text = getString(R.string.status_current)
+                    statusView.setBackgroundColor(accent)
+                }
+                LessonStatus.FUTURE -> if (isNextPair) {
+                    // Ближайшая пара дня — рамка акцентного цвета, чтобы легко находить глазами.
+                    row.background = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_card_highlight)
+                }
             }
-            LessonStatus.FUTURE -> {}
+        } else {
+            // Будущий день или дата неизвестна: обычная карточка, статусов нет.
+            statusView.text = ""
+            row.alpha = 1f
+        }
+
+        // Если в паре есть только чужая подгруппа (и она не общая) — приглушённое начертание.
+        val belongsToMe = lesson.hasOwnSubgroup(ownSubgroup) || lesson.subgroups.any { it.common }
+        if (!belongsToMe && st != LessonStatus.PAST) {
+            subjectView.setTextColor(dim)
+            topicView.setTextColor(dim)
         }
 
         // Subgroup rows: common lesson drawn differently from subGroupN rows.

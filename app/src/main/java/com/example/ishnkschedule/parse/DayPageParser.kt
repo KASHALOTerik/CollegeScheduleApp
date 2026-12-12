@@ -16,6 +16,11 @@ import org.jsoup.select.Elements
  *   <span class="h3">I|II|III|IV|V</span> пара. Экзаменационные карточки
  *   (card-header text-center … без «N пара») отсеиваются автоматически.
  * - Время: span.pl-2.h4 вида 08<sup>30</sup> - 09<sup>50</sup>.
+ * - Перемена: span.pl-1 внутри card-header той же карточки пары вида
+ *   «перемена 10 мин» (бывают 10|15|30). Относится К ЭТОЙ паре — это пауза,
+ *   следующая сразу за её окончанием. У последней пары дня span.pl-1 нет →
+ *   breakAfterMin = null. Берём строго из card-header карточки пары (в других
+ *   таблицах страницы есть td.pl-1 — туда не попадём: селектор scoped по card).
  * - Подгруппы: div.card-body > div.d-flex.flex-column[.subGroup1|subGroup2];
  *   обёртка БЕЗ класса subGroupN = общая пара (page_2026-12-10, среда/четверг —
  *   общий день без подгрупп).
@@ -47,7 +52,6 @@ object DayPageParser {
 
         // 2. Собрать карточки пары из секции до следующего header3.
         val cards = Elements()
-        val parent = sectionHeader.parent()
         var node = sectionHeader.nextSibling()
         while (node != null) {
             if (node is Element && node.className().contains("header3")) break // конец секции
@@ -95,6 +99,18 @@ object DayPageParser {
             (tm.groupValues[2].ifEmpty { "0" }).padStart(2, '0').take(2).toInt()
         val endMin = tm.groupValues[3].toInt() * 60 +
             (tm.groupValues[4].ifEmpty { "0" }).padStart(2, '0').take(2).toInt()
+
+        // Перемена ПОСЛЕ этой пары: span.pl-1 «перемена N мин» в card-header.
+        // Scoped строго по заголовку карточки пары (td.pl-1 есть и в других
+        // таблицах страницы, но parsePairCard вызывается только для карточек
+        // пар с «N пара»). Текст обязан быть «перемена N мин», длительность —
+        // только одна из 10|15|30, иначе null. Нет span'а (например, у последней
+        // пары дня) → breakAfterMin = null.
+        val breakAfterMin = header.selectFirst("span.pl-1")
+            ?.text()?.trim()
+            ?.let { t -> Regex("перемена\\s+(\\d+)\\s*мин").find(t)?.groupValues?.get(1) }
+            ?.toIntOrNull()
+            ?.takeIf { it == 10 || it == 15 || it == 30 }
 
         // Обёртки подгрупп в card-body
         val body = card.selectFirst("div.card-body") ?: return null
@@ -147,7 +163,8 @@ object DayPageParser {
             startTimeMin = startMin,
             endTimeMin = endMin,
             subject = lessonSubject ?: "",
-            subgroups = subgroups
+            subgroups = subgroups,
+            breakAfterMin = breakAfterMin
         )
     }
 

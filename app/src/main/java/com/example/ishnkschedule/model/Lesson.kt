@@ -9,7 +9,11 @@ data class Lesson(
     val endTimeMin: Int,
     val subject: String,
     val topic: String = "",              // тема занятия (small в HTML), может быть пустым
-    val subgroups: List<SubgroupLesson> = emptyList()
+    val subgroups: List<SubgroupLesson> = emptyList(),
+    /** Календарная дата пары YYYYMMDD (0 — неизвестна; проставляется из кэша). */
+    val date: Int = 0,
+    /** Длительность перемены ПОСЛЕ этой пары в минутах (null — перемены нет). */
+    val breakAfterMin: Int? = null
 )
 
 /**

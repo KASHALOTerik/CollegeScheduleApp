@@ -1,5 +1,6 @@
 package com.example.ishnkschedule.net
 
+import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -10,6 +11,8 @@ import java.util.concurrent.TimeUnit
  * расчётов чётности недель в приложении нет.
  */
 object ScheduleFetcher {
+
+    private const val TAG = "ISHNK_NET"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -28,10 +31,12 @@ object ScheduleFetcher {
                 .header("User-Agent", "IshnkSchedule/1.0 (Android)")
                 .build()
             client.newCall(request).execute().use { response ->
+                Log.i(TAG, "HTTP ${response.code} <- $url")
                 if (!response.isSuccessful) return null
                 response.body?.string()
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Ошибка загрузки $url: ${e.javaClass.simpleName}: ${e.message}", e)
             null
         }
     }
