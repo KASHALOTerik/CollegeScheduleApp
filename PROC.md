@@ -68,3 +68,19 @@
 Попутно исправлено: `when (direction)` → `when {}` (операторы недопустимы как subject в Kotlin, MainActivity.kt); `%s ... (%s)` в `notify_next_title` → позиционные `%1$s/%2$s`; неиспользуемая переменная `parent` в DayPageParser.kt.
 
 Сборка: JAVA_HOME = `.devtools\jdk-17.0.21.1+2`, ANDROID_HOME = `%LOCALAPPDATA%\Android\Sdk`, Gradle 8.9 без wrapper, пути задаются inline в одной команде PowerShell. Первый прогон упал на `compileDebugKotlin` (синтаксис when) → после правок инкрементальная сборка чистая → финальная **`clean assembleDebug` — BUILD SUCCESSFUL** (32s, 35 задач, без предупреждений). APK: `app\build\outputs\apk\debug\app-debug.apk` → скопирован в корень как «Расписание ИШНК.apk» (6,45 МБ). Тестирование на устройстве юзера — впереди; в git-репозитория проекта нет, все изменения незакоммичены.
+
+**Шаг 13. Документация ролей + GitHub-версионирование (12.12.2026).**
+- Роли всех файлов задокументированы: WHAT.md → раздел «Роли файлов проекта»; HOW.md → «Роли и версионирование».
+- Коррекция к шагу 12: **git-репозиторий создан**, remote `https://github.com/KASHALOTerik/CollegeScheduleApp.git`, ветка main. Предыдущая версия зафиксирована как коммит `fe2360b`; артефакты сборки разархивированы из индекса; `.gitignore`: .gradle/, build/, app/build/, local.properties, *.apk. Git non-interactively (Git Credential Manager).
+- Правило юзера: перед правками кода — commit+push текущего состояния; после правок — bump `versionCode`/`versionName` в `app/build.gradle`, снова commit+push. Каждая версия — на GitHub.
+
+**Шаг 14. Раунд из 7 пунктов (12.12.2026) — план.**
+1. Плашка перемены не после последней пары (правило `breakAfterMin` сохраняется).
+2. Убрать «затухание» цветов/альфы при загрузке дня.
+3. Кнопка «Сегодня»: шире и по центру.
+4. Пагинация: ViewPager2 + FragmentStateAdapter; свайп 1:1, snap-инерция, без GestureDetector.onFling.
+5. Проверить/оптимизировать скорость загрузки дня.
+6. Версионирование через GitHub (см. шаг 13).
+7. Парсер: читать мобильных `span.d-md-none ... span.Staff[data-id][title]` и «рук.»-спаны экзаменов; сейчас desktop-селектор `.d-none.d-md-block.changesPair` теряет преподавателей на днях с изменениями (пример: 2026-12-14, Temp\ishnk_1214.html).
+
+**Шаг 14a. Реализация — в процессе.**
