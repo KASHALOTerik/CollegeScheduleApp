@@ -107,3 +107,41 @@ com.example.ishnkschedule
 ## Сборка (фактические пути на этом ПК)
 - JAVA_HOME: `C:\Users\Пользователь\.devtools\jdk-17.0.21.1+2`; ANDROID_HOME: `%LOCALAPPDATA%\Android\Sdk`.
 - Gradle 8.9 без wrapper: `C:\Users\Пользователь\.devtools\gradle-8.9\bin\gradle.bat clean assembleDebug`. Скрипты — только ASCII (PS 5.1 читает .ps1 как cp1251).
+
+---
+
+# План раунда от 12.12.2026 (7 багов)
+
+## Общий подход
+Свайпы дней переносим на ViewPager2 — это меняет MainActivity радикально, поэтому все остальные правки делаем ПЕРЕД ним (парсер, вёрстка кнопки), чтобы каждое изменение было проверено отдельно. Финальный порядок: парсер → «Сегодня» → ViewPager2/флипы/мигание → скорость → версия/APK/commit+push.
+
+## Баг 1 — перемена после последней пары
+- Парсер уже корректен: `breakAfterMin` = значение из `span.pl-1` «перемена N мин» в card-header той же карточки; у последней пары span.pl-1 нет → null.
+- Проверить рендер: чип рисуется ДОДЬЯ по breakAfterMin > 0; артефакт — если чип привязан к индексу, а не к значению. Исправить в bindRow/renderLessons только если подтвердится.
+
+## Баг 2 — мигание цвета/альфы при загрузке дня
+- Кандидаты: (а) fade+translate анимация в `changeDay` @120–132; (б) toggling прогресса/пустоты строки; (в) сброс alpha строк в bindRow.
+- Решение: убрать fade/alpha-анимации смены дня; оставшийся переход — только page-transformer ViewPager2 (без затемнения). Если мигание останется — искать источник в renderLessons.
+
+## Баг 3 — кнопка «Сегодня» шире и по центру
+- В activity_main.xml: `btn_today` из строкной панели вынести/расширить — ширина match_parent или значительная доля, гравитация center_horizontal; стрелки и дата остаются в верхней панели.
+
+## Баг 4 — ViewPager2 вместо GestureDetector.onFling
+- Фактов нет: фрагментов, RecyclerView и ViewPager2-зависимости в проекте нет → всё с нуля:
+  - `DayPagerAdapter` (FragmentStateAdapter) на Int-ключи = индекс дня от даты (daysFromToday), чтобы позицииWere не дублировались;
+  - `DayPageFragment` — рендерит день по кэшу/сети (логика showDate переезжает в фрагмент);
+  - MainActivity: ViewPager2 вместо ScrollView+list, стрелки/«Сегодня» вызывают setCurrentItem(0)/smoothScrollToPosition.
+- Зависимость: `implementation "androidx.viewpager2:viewpager2:<стабильная>"` в app/build.gradle.
+
+## Баг 5 — скорость загрузки
+- showDate уже network-first (кэш → фоновый fetch + re-render) — не ломать. Оптимизации: не ждать сеть при пустом кэше дольше таймаутов; проверить, что параллельные запросы дней (если есть) не блокируют UI; OkHttp-таймауты 15s/30s — сократить connect до ~8s если узкое место.
+
+## Баг 7 — пропавшие преподаватели
+- Доказано диагностикой: desktop `span.d-none.d-md-block.changesPair` («преп. ФИО», иногда без пробела после точки) НЕТ у части пар на ряде дат; мобильный `span.d-md-none.h5 … span.Staff[title=ФИО]` присутствует каждый день.
+- Правка extractTeacher (@172–180): основной путь — как есть; fallback —mobile `span.Staff[title]`, срезанный по своему wrap (card/wrap), ФИО из атрибута title; допускать desktop-спаны без класса `changesPair` (по «преп.» префиксу или структуре).
+
+## Версия и релиз раунда
+- Bump versionCode/versionName в app/build.gradle → `clean assembleDebug` → APK в корень как «Расписание ИШНК.apk» → commit+push. Промежуточный commit-push — до правок (сделано: HEAD 88e3c76).
+
+## Итог раунда (12.12.2026)
+- Реализовано всё по плану выше; детали кода — PROC.md «Шаг 14c». Версия bumped до versionCode 2 / «1.1», viewpager2:1.1.0. Сборка BUILD SUCCESSFUL (~22s). APK в корне проекта. Финальный commit+push выполнен.

@@ -18,15 +18,18 @@ import org.jsoup.select.Elements
  * - Время: span.pl-2.h4 вида 08<sup>30</sup> - 09<sup>50</sup>.
  * - Перемена: span.pl-1 внутри card-header той же карточки пары вида
  *   «перемена 10 мин» (бывают 10|15|30). Относится К ЭТОЙ паре — это пауза,
- *   следующая сразу за её окончанием. У последней пары дня span.pl-1 нет →
- *   breakAfterMin = null. Берём строго из card-header карточки пары (в других
- *   таблицах страницы есть td.pl-1 — туда не попадём: селектор scoped по card).
+ *   следующая сразу за её окончанием. ВАЖНО: span.pl-1 есть у ВСЕХ карточек,
+ *   включая последнюю пару дня (проверено на 12.07/12.08–12.13) — лишняя плашка
+ *   после конца дня отрезается в UI по позиции, а не парсером. Берём строго из
+ *   card-header карточки пары (в других таблицах страницы есть td.pl-1 — туда
+ *   не попадём: селектор scoped по card).
  * - Подгруппы: div.card-body > div.d-flex.flex-column[.subGroup1|subGroup2];
  *   обёртка БЕЗ класса subGroupN = общая пара (page_2026-12-10, среда/четверг —
  *   общий день без подгрупп).
  * - Предмет: div.px-3.py-1.h5 → <b> (desktop) либо title= у d-md-none дива.
  *   Пустые слоты вида «~..............» / «..........» отбрасываются.
- * - Преподаватель: desktop-спана .d-none.d-md-block.changesPair («преп.<span class="h5">ФИО</span>»).
+ * - Преподаватель (три фолбэка, см. extractTeacher): desktop .changesPair →
+ *   desktop без changesPair → мобильный span.Staff[title].
  * - Аудитория: span со словами «ауд.XXX».
  */
 object DayPageParser {
@@ -104,8 +107,9 @@ object DayPageParser {
         // Scoped строго по заголовку карточки пары (td.pl-1 есть и в других
         // таблицах страницы, но parsePairCard вызывается только для карточек
         // пар с «N пара»). Текст обязан быть «перемена N мин», длительность —
-        // только одна из 10|15|30, иначе null. Нет span'а (например, у последней
-        // пары дня) → breakAfterMin = null.
+        // только одна из 10|15|30, иначе null. span.pl-1 присутствует у всех
+        // карточек (в т.ч. последней пары дня) — лишняя плашка после конца дня
+        // отрезается в UI по позиции (MainActivity.renderLessons).
         val breakAfterMin = header.selectFirst("span.pl-1")
             ?.text()?.trim()
             ?.let { t -> Regex("перемена\\s+(\\d+)\\s*мин").find(t)?.groupValues?.get(1) }
@@ -168,16 +172,36 @@ object DayPageParser {
         )
     }
 
-    /** ФИО преподавателя из desktop-варианта «преп.<span class="h5">…</span>». */
+    /**
+     * ФИО преподавателя. На разных днях сайт отдаёт разные варианты разметки,
+     * поэтому три последовательных фолбэка (всё в пределах обёртки подгруппы):
+     * 1) desktop со span.changesPair: «преп.<span class="h5">ФИО</span>»;
+     * 2) desktop БЕЗ changesPair (тот же класс d-none.d-md-block, но без него);
+     * 3) мобильный вариант <span class="Staff" title="Полное ФИО">Фамилия&nbsp;И.О.</span>
+     *    — полное имя берём из атрибута title.
+     */
     private fun extractTeacher(wrap: Element): String {
+        // 1) + 2) desktop-вариант «преп.<span class="h5">…</span>» (с changesPair или без)
         val span = wrap.selectFirst("div.d-flex > span.d-none.d-md-block.changesPair")
             ?: wrap.selectFirst("span.d-none.d-md-block.changesPair")
-            ?: return ""
-        var t = span.text().trim()
-        if (t.startsWith("преп.")) t = t.removePrefix("преп.").trim()
-        // В desktop-варианте текст может начинаться с пробельного перевода строки
-        return t.replace(Regex("\\s+"), " ").trim()
+            ?: wrap.selectFirst("div.d-flex > span.d-none.d-md-block")
+            ?: wrap.selectFirst("span.d-none.d-md-block")
+        if (span != null) {
+            var t = span.text().trim()
+            if (t.startsWith("преп.")) t = t.removePrefix("преп.").trim()
+            val n = normalizeWhitespace(t)
+            if (n.isNotEmpty()) return n
+        }
+
+        // 3) мобильный Staff с полным ФИО в title
+        wrap.selectFirst("span.Staff[title]")?.let { staff ->
+            val n = normalizeWhitespace(staff.attr("title"))
+            if (n.isNotEmpty()) return n
+        }
+        return ""
     }
+
+    private fun normalizeWhitespace(s: String): String = s.replace(Regex("\\s+"), " ").trim()
 
     /** Аудитория из span «ауд.XXX». */
     private fun extractRoom(wrap: Element): String {

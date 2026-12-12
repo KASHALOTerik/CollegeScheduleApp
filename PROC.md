@@ -83,4 +83,30 @@
 6. Версионирование через GitHub (см. шаг 13).
 7. Парсер: читать мобильных `span.d-md-none ... span.Staff[data-id][title]` и «рук.»-спаны экзаменов; сейчас desktop-селектор `.d-none.d-md-block.changesPair` теряет преподавателей на днях с изменениями (пример: 2026-12-14, Temp\ishnk_1214.html).
 
-**Шаг 14a. Реализация — в процессе.**
+**Шаг 14a. Предкоммитное состояние + диагностика (12.12.2026).**
+- Git: ветка `main`, дерево чистое (`git status --porcelain` пустой), HEAD = `88e3c76`. Правило «commit до правок» выполнено; новых коммитов в этом раунде ещё нет.
+- Перечитаны целиком MainActivity.kt, activity_main.xml, DayPageParser.kt, ScheduleCache.kt, ScheduleFetcher.kt — все целевые строки подтверждены (fling @75–90, changeDay fade/slide @120–132, showDate cache/network @134–173, renderLessons/bindRow @176–290; extractTeacher @172–180, breakAfterMin @109–113).
+- **Баг 7 — причина найдена.** На некоторых датах desktop-спаны преподавателей несут класс `.changesPair` только у части пар, а у остальных класса НЕТ вообще; мобильный вариант `span.d-md-none.h5 … span.Staff[title=ФИО]` присутствует каждый день и даёт ФИО надёжно. Текущий `extractTeacher` читает ТОЛЬКО desktop-селектор `.changesPair` → на днях без этого класса преподаватели пустые. Экзаменационные карточки («рук.») в дневной parse уже отсеиваются — подтверждено на образце 12.13.
+- Обход пути diagnostics: скрипты diag_week2.js, diag3–7.js во `%TEMP%\opencode\` (PS 5.1 портит не-ASCII, все скрипты ASCII-only).
+
+**Шаг 14b. План реализации — принят.**
+1. Баг 7: в `extractTeacher` добавить fallback на мобильный `span.Staff[title]` (ФИО в title), срезанный по своему wrap; допускать desktop-спаны без класса `changesPair`.
+2. Свайпы дней: ViewPager2 + FragmentStateAdapter вместо GestureDetector.onFling — новых фрагментов и раскладок в проекте нет, ViewPager2-зависимости тоже → создать с нуля (фрагмент дня + адаптер + layout'ы) и добавить зависимость `androidx.viewpager2:viewpager2` в build.gradle.
+3. Мигание цвета/альфы при загрузке дня: источник — fade/slide в `changeDay` @120–132 и toggling прогресса; убрать анимации затухания, оставить только ViewPager2 page-transformer (snap).
+4. Кнопка «Сегодня»: шире + по центру (`btn_today` в activity_main.xml).
+5. Скорость загрузки: showDate уже network-first (кэш сначала → фоновый fetch) — оптимизировать без смены стратегии; проверить таймауты OkHttp (15s/30s).
+6. Перемена после последней пары: `breakAfterMin` приходит из `span.pl-1` «перемена N мин» карточки пары, у последней пары его нет → проверить, что плашка не рисуется, это может быть артефакт рендеринга, а не парсинг.
+7. Версия + APK + commit+push в конце раунда.
+
+**Шаг 14c. Реализация завершена (12.12.2026).**
+- **Баг 7 (преподаватели).** `extractTeacher` → три последовательных fallback'а: (1) desktop span с классом `.changesPair`, (2) desktop span без класса, (3) мобильный `span.Staff[title]` из title-атрибута. Все — в рамках своего wrap, нормализация пробелов/nbsp.
+- **Баг 1 (перемена после последней пары).** Парсер не менялся (у последней пары перемены нет → null); плашка подавляется по позиции рендеринга: `gapMin > 0 && index < sorted.lastIndex`.
+- **Баги 2+4 (мигание + свайпы).** ViewPager2 + FragmentStateAdapter вместо GestureDetector/fade. Новый файл `DayPagerAdapter.kt` (TODAY_INDEX = 365, окно ±365 дней, сегодня посередине); новый `DayPageFragment.kt` — кэш-рендер сразу → фоновая догрузка → re-render; preload соседних ±3 дней через `ScheduleCache.has`. Анимации fade/alpha смены дня убраны полностью.
+- **Баг 3 («Сегодня»).** `btn_today` в activity_main.xml: width match_parent (вся ширина панели), gravity center.
+- **Баг 5 (скорость).** OkHttp connectTimeout 15s → 8s; стратегия network-first сохранена; fragment_day.xml использует те же id (lesson_list/empty_view/progress).
+- **MainActivity.kt** полностью переписан под ViewPager2: стартовая страница = дата из интента `EXTRA_DATE_ISO` или сегодня; коллбэк смены страницы обновляет date_label; «Сегодня» → setCurrentItem(TODAY_INDEX, smooth); настроечная навигация + тикер виджета сохранены.
+- **Версия.** versionCode 1→2, versionName «1.0»→«1.1»; зависимость `androidx.viewpager2:viewpager2:1.1.0`.
+
+Первая сборка упала: `compileDebugKotlin` — `Unresolved reference: TODAY_INDEX` в MainActivity.kt (74, 81): companion-объект DayPagerAdapter нельзя читать через экземпляр адаптера (`adapter.TODAY_INDEX`). Исправлено на `DayPagerAdapter.TODAY_INDEX`.
+
+Сборка: **BUILD SUCCESSFUL** (~22s инкрементальная, без предупреждений). APK скопирован в корень как «Расписание ИШНК.apk» (6,7 МБ).

@@ -15,7 +15,7 @@ object ScheduleFetcher {
     private const val TAG = "ISHNK_NET"
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
