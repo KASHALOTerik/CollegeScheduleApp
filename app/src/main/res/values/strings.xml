@@ -1,26 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_name">Расписание ИШНК</string>
+    <string name="widget_desc">Следующая пара, аудитория и преподаватель</string>
     <string name="today">Сегодня</string>
 
     <string name="load_error">Не удалось загрузить расписание.\nПроверьте интернет и попробуйте ещё раз.</string>
     <string name="empty_day">На этот день занятий не запланировано</string>
     <string name="break_plate">Перемена · %d мин</string>
-    <string name="break_lunch">Обеденный перерыв · %d мин</string>
     <string name="pair_label">%1$s пара · %2$d</string>
     <string name="status_current">Идёт сейчас</string>
     <string name="subgroup_common">Все вместе</string>
+    <string name="subgroup_label">Подгр. %1$d</string>
+    <string name="room_label">ауд. %1$s</string>
+    <string name="date_today">Сегодня, %1$s</string>
+    <string name="date_tomorrow">Завтра, %1$s</string>
 
     <string name="notify_title">%s пара скоро начнётся</string>
-    <string name="notify_body">15 минут до занятия — успей собраться.</string>
-    <string name="notify_body_time">Следующая пара примерно в %s.</string>
+    <string name="notify_body_lead">Занятие начнётся через %1$d мин.</string>
     <string name="channel_name">Напоминания о парах</string>
-    <string name="channel_desc">Предупреждение за 15 минут до каждой пары</string>
+    <string name="channel_desc">Предупреждение перед началом пары</string>
 
     <string name="widget_tomorrow_first">Завтра в %1$s — %2$s</string>
     <string name="widget_tomorrow_none">Завтра занятий нет</string>
     <string name="widget_tomorrow_unknown">Расписание ещё неизвестно</string>
-    <string name="widget_next_empty">Дальше пар нет. Это последняя</string>
+    <string name="widget_state_before">до начала</string>
+    <string name="widget_state_night">обновление с 5:00</string>
+    <string name="widget_no_lessons_short">Занятий нет</string>
+    <string name="widget_subject_subgroup">%1$s — подгр. %2$d</string>
     <string name="notify_next_title">%1$s пара скоро начнётся (%2$s)</string>
     <string name="notify_next_body">%1$s, ауд. %2$s</string>
 
@@ -30,6 +36,15 @@
     <string name="own_subgroup_label">Своя подгруппа</string>
     <string name="subgroup_one">Подгруппа 1</string>
     <string name="subgroup_two">Подгруппа 2</string>
+    <string name="settings_refresh_note">Расписание обновляется с сайта не чаще раза в час — чтобы не создавать лишнюю нагрузку на сайт колледжа. Уже загруженные дни открываются мгновенно из памяти телефона.</string>
+    <string name="settings_exact_alarm_label">Точные напоминания</string>
+    <string name="settings_exact_alarm_button">Открыть разрешение</string>
+    <string name="exact_alarm_granted">Точные напоминания разрешены.</string>
+    <string name="exact_alarm_denied">Точные напоминания не разрешены. Система может сдвигать их по времени.</string>
+    <string name="error_group_segment">Введите сегмент группы</string>
+    <string name="settings_saved">Сохранено</string>
+    <string name="settings_no_changes">Изменений нет</string>
+    <string name="version_format">Версия %1$s</string>
     <string name="btn_save">Сохранить</string>
     <string name="btn_back">Назад</string>
 </resources>

@@ -2,17 +2,20 @@ package com.example.ishnkschedule.alarm
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.example.ishnkschedule.R
+import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
 import com.example.ishnkschedule.model.minutesToHHmm
+import com.example.ishnkschedule.model.romanPairNumber
 import com.example.ishnkschedule.ui.MainActivity
 
 /**
- * Показывает уведомление-напоминание за 15 минут до каждой пары.
+ * Показывает уведомление-напоминание за N минут до каждой пары (по умолчанию 5).
  * Текст строится по реальной паре дня (дата + номер пары из extras):
  * время начала и предмет берутся из кэша, а не из первой пары дня.
  * Тап открывает приложение на нужную дату.
@@ -40,24 +43,30 @@ class NotificationReceiver : BroadcastReceiver() {
         val text: String
         if (lesson != null && subjectText != null) {
             title = context.getString(R.string.notify_next_title,
-                roman(pairNumber), minutesToHHmm(lesson.startTimeMin))
+                romanPairNumber(pairNumber), minutesToHHmm(lesson.startTimeMin))
             // Номер аудитории первой подгруппы с указанной аудиторией.
             val room = lesson.subgroups.orEmpty()
-                .firstOrNull { !it.room.isNullOrBlank() }?.room
+                .firstOrNull { it.room.isNotBlank() }?.room
             text = if (room != null) context.getString(R.string.notify_next_body, subjectText, room)
-                else subjectText.toString()
+                else subjectText
         } else {
             // Пара не найдена или предмет пуст — не утверждаем конкретное время.
-            title = context.getString(R.string.notify_title, roman(pairNumber))
-            text = context.getString(R.string.notify_body)
+            title = context.getString(R.string.notify_title, romanPairNumber(pairNumber))
+            text = context.getString(
+                R.string.notify_body_lead,
+                AppPrefs.reminderLeadMinutes(context)
+            )
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_DATE_ISO, dateIso)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val pi = android.app.PendingIntent.getActivity(
-            context, pairNumber, openIntent, android.app.PendingIntent.FLAG_IMMUTABLE)
+        val requestCode = (dateIso.hashCode() * 31 + pairNumber) and 0x7fffffff
+        val pi = PendingIntent.getActivity(
+            context, requestCode, openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -70,12 +79,7 @@ class NotificationReceiver : BroadcastReceiver() {
             .build()
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(pairNumber, notification)
-    }
-
-    private fun roman(n: Int): String = when (n) {
-        1 -> "I"; 2 -> "II"; 3 -> "III"; 4 -> "IV"; 5 -> "V"
-        else -> n.toString()
+        nm.notify(requestCode, notification)
     }
 
     private fun ensureChannel(context: Context) {

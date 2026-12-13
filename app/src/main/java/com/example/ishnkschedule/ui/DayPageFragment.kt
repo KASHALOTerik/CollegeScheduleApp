@@ -6,38 +6,54 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.example.ishnkschedule.R
+import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
 import com.example.ishnkschedule.model.Lesson
 import com.example.ishnkschedule.model.LessonStatus
+import com.example.ishnkschedule.model.displaySubject
 import com.example.ishnkschedule.model.hasOwnSubgroup
 import com.example.ishnkschedule.model.minutesToHHmm
+import com.example.ishnkschedule.model.romanPairNumber
 import com.example.ishnkschedule.model.status
 import com.example.ishnkschedule.net.ScheduleFetcher
 import com.example.ishnkschedule.parse.DayPageParser
 import com.example.ishnkschedule.widget.WidgetRefresher
-import kotlin.math.abs
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Одна страница дня в пейджере: грузит расписание [ARG_DATE_ISO] и рисует список пар.
- * Стратегия — network-first: сразу из кэша (если есть), затем фоновая докачка
- * с сайта; при успехе перерисовываем UI, обновляем виджеты и алармы для сегодняшнего дня.
- * В фоне предзагружаем соседние дни (±3) — свайпы дальше от «сегодня» мгновенные.
+ * Стратегия — cache-first: сразу показываем кэш, затем (если он старше часа)
+ * фоновая докачка с сайта. В фоне дополнительно качаем только завтрашний день —
+ * для виджета. Больше никаких «±3 дня»: это лишняя нагрузка на сайт колледжа.
  */
 class DayPageFragment : Fragment() {
 
     companion object {
         const val ARG_DATE_ISO = "date_iso"
-        /** Сколько дней в каждую сторону от текущей дополнительно скачивать в фоне. */
-        private const val PRELOAD_DAYS = 3
+
+        /**
+         * Один общий пул на все страницы: параллельные загрузки не плодят потоки.
+         * Замки по «группа|день» не дают качать один и тот же день дважды:
+         * второй ожидающий поток затем прочитает уже свежий кэш.
+         */
+        private val executor = Executors.newFixedThreadPool(2)
+        private val locks = ConcurrentHashMap<String, Any>()
     }
 
     private lateinit var lessonList: LinearLayout
     private lateinit var emptyView: TextView
     private lateinit var progress: ProgressBar
+    private lateinit var scroll: ScrollView
+
+    /** Последние отрисованные пары — для пересчёта статусов без сети. */
+    private var lastLessons: List<Lesson>? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -50,13 +66,49 @@ class DayPageFragment : Fragment() {
         lessonList = view.findViewById(R.id.lesson_list)
         emptyView = view.findViewById(R.id.empty_view)
         progress = view.findViewById(R.id.progress)
+        scroll = view.findViewById(R.id.scroll)
 
         loadDateIso(requireArguments().getString(ARG_DATE_ISO) ?: return)
     }
 
-    /** Cache-first загрузка [dateIso] + фоновый network-фолбэк и предзагрузка соседей. */
+    /** Возврат в приложение / на страницу — пересчитываем «идёт сейчас» и рамку. */
+    override fun onResume() {
+        super.onResume()
+        refreshStatuses()
+    }
+
+    /** Дата этой страницы (ISO). */
+    fun dateIso(): String? = arguments?.getString(ARG_DATE_ISO)
+
+    /** Страница стала видимой: если её день ещё не качался — загружаем. */
+    fun onShown() {
+        val iso = dateIso() ?: return
+        if (!isAdded || view == null) return
+        loadDateIso(iso)
+    }
+
+    /** Видима ли именно эта страница (а не соседняя, заранее созданная пейджером). */
+    private fun isCurrentPage(): Boolean {
+        val iso = dateIso() ?: return false
+        return (activity as? MainActivity)?.isCurrentDate(iso) == true
+    }
+
+    /**
+     * Пересчитать статусы по уже загруженному списку, не трогая сеть.
+     * Позицию прокрутки сохраняем, чтобы экран не прыгал раз в минуту.
+     */
+    fun refreshStatuses() {
+        val lessons = lastLessons ?: return
+        if (!isAdded || view == null) return
+        val y = scroll.scrollY
+        renderLessons(lessons)
+        scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    /** Cache-first загрузка [dateIso] + фоновая докачка (не чаще TTL) и завтра. */
     private fun loadDateIso(dateIso: String) {
-        val cached = ScheduleCache.load(requireContext(), dateIso)
+        val appCtx = requireContext().applicationContext
+        val cached = ScheduleCache.load(appCtx, dateIso)
         if (cached != null) {
             renderLessons(cached)
         } else {
@@ -65,74 +117,77 @@ class DayPageFragment : Fragment() {
             progress.visibility = View.VISIBLE
         }
 
-        val appCtx = requireContext().applicationContext
-        Thread {
-            preloadNeighbors(dateIso)
+        // Всё, что нужно фону, захватываем ДО старта потока: после отрыва фрагмента
+        // requireContext() бросил бы исключение.
+        val segment = AppPrefs.groupSegment(appCtx)
+        val activity = activity ?: return
 
-            val url = ScheduleFetcher.buildUrl(AppPrefs.groupSegment(requireContext()), dateIso)
-            val html = ScheduleFetcher.fetchHtml(url)
-            if (html != null) {
-                val lessons = DayPageParser.parse(html)
-                ScheduleCache.save(appCtx, dateIso, lessons)
-                requireActivity().runOnUiThread {
-                    if (!isAdded) return@runOnUiThread
-                    renderLessons(lessons)
-                    WidgetRefresher.refreshAll(appCtx)
-                    if (dateIso == ScheduleCache.todayIso()) {
-                        // Пересобираем напоминания только для реально сегодняшнего дня.
-                        com.example.ishnkschedule.alarm.AlarmScheduler.rescheduleForToday(requireContext())
+        // Сеть трогает только видимая страница. Соседние страницы ViewPager2
+        // создаёт заранее — они показывают кэш и не создают лишних запросов.
+        if (!isCurrentPage()) return
+
+        executor.execute {
+            // 1. Текущий (открытый) день — первым.
+            if (!ScheduleCache.isFresh(appCtx, dateIso)) {
+                fetchAndSave(appCtx, segment, dateIso)?.let { lessons ->
+                    activity.runOnUiThread {
+                        if (!isAdded || view == null) return@runOnUiThread
+                        renderLessons(lessons)
+                        WidgetRefresher.refreshAll(appCtx)
+                        if (dateIso == ScheduleCache.todayIso()) {
+                            AlarmScheduler.rescheduleForToday(appCtx)
+                        }
+                    }
+                } ?: activity.runOnUiThread {
+                    if (!isAdded || view == null) return@runOnUiThread
+                    if (cached == null) {
+                        progress.visibility = View.GONE
+                        lessonList.removeAllViews()
+                        emptyView.text = getString(R.string.load_error)
+                        emptyView.visibility = View.VISIBLE
                     }
                 }
-            } else if (cached != null) {
-                // Сеть упала, но кэш есть — молча оставляем его на экране.
-                requireActivity().runOnUiThread {
-                    if (!isAdded) return@runOnUiThread
-                    emptyView.visibility = View.GONE
-                }
-            } else {
-                requireActivity().runOnUiThread {
-                    if (!isAdded) return@runOnUiThread
-                    progress.visibility = View.GONE
-                    lessonList.removeAllViews()
-                    emptyView.text = getString(R.string.load_error)
-                    emptyView.visibility = View.VISIBLE
-                }
             }
-        }.start()
-    }
 
-    /** Фоновая докачка ±[PRELOAD_DAYS] дней вокруг [dateIso] — без перерисовки UI. */
-    private fun preloadNeighbors(dateIso: String) {
-        val todayCal = ScheduleCache.parseDateIso(dateIso) ?: return
-        val appCtx = requireContext().applicationContext
-        for (delta in 1..PRELOAD_DAYS) {
-            for (sign in listOf(-1, 1)) {
-                val iso = addDays(todayCal, sign * delta)
-                if (ScheduleCache.has(appCtx, iso)) continue // уже в кэше — не качаем
-                fetchAndSave(iso)
+            // 2. Только завтра — для виджета. Прошлые и далёкие дни не трогаем.
+            val tomorrow = ScheduleCache.plusOneDay(ScheduleCache.todayIso())
+            if (!ScheduleCache.isFresh(appCtx, tomorrow)) {
+                if (fetchAndSave(appCtx, segment, tomorrow) != null) {
+                    activity.runOnUiThread { WidgetRefresher.refreshAll(appCtx) }
+                }
             }
         }
     }
 
-    private fun addDays(cal: java.util.Calendar, days: Int): String {
-        val c = cal.clone() as java.util.Calendar
-        c.add(java.util.Calendar.DAY_OF_MONTH, days)
-        return "%04d-%02d-%02d".format(java.util.Locale.US, c.get(java.util.Calendar.YEAR),
-            c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
+    /** Скачать и сохранить день; null — если сеть/сайт не отдали страницу. */
+    private fun fetchAndSave(appCtx: android.content.Context, segment: String, dateIso: String): List<Lesson>? {
+        val key = "$segment|$dateIso"
+        val lock = synchronized(locks) { locks.getOrPut(key) { Any() } }
+        synchronized(lock) {
+            // Пока ждали замок, день мог скачать другой поток — берём кэш.
+            if (ScheduleCache.isFresh(appCtx, dateIso)) {
+                return ScheduleCache.load(appCtx, dateIso)
+            }
+            val url = ScheduleFetcher.buildUrl(segment, dateIso)
+            val html = ScheduleFetcher.fetchHtml(url) ?: return null
+            val lessons = DayPageParser.parse(html)
+            ScheduleCache.save(appCtx, dateIso, lessons)
+            return lessons
+        }
     }
 
-    private fun fetchAndSave(dateIso: String) {
-        val url = ScheduleFetcher.buildUrl(AppPrefs.groupSegment(requireContext()), dateIso)
-        val html = ScheduleFetcher.fetchHtml(url) ?: return
-        ScheduleCache.save(requireContext().applicationContext, dateIso, DayPageParser.parse(html))
-    }
-
-    /** Рендерит список пар в [lessonList] (логика переехала из MainActivity). */
+    /**
+     * Рендерит список пар. Вызывается только с главного потока.
+     * Полное название предмета включается будущей настройкой (AppPrefs.useFullSubject).
+     */
     private fun renderLessons(lessons: List<Lesson>) {
+        if (!isAdded || view == null) return
+        lastLessons = lessons
         progress.visibility = View.GONE
 
         val nowMin = ScheduleCache.currentMinuteOfDay()
         val ownSubgroup = AppPrefs.ownSubgroup(requireContext())
+        val useFullSubject = AppPrefs.useFullSubject(requireContext())
 
         lessonList.removeAllViews()
         emptyView.visibility = if (lessons.isEmpty()) View.VISIBLE else View.GONE
@@ -151,13 +206,12 @@ class DayPageFragment : Fragment() {
 
         for ((index, lesson) in sorted.withIndex()) {
             val row = layoutInflater.inflate(R.layout.item_lesson, lessonList, false)
-            bindRow(row, lesson, ownSubgroup, nowMin, todayYmd, index == nextPairIndex)
+            bindRow(row, lesson, ownSubgroup, useFullSubject, nowMin, todayYmd, index == nextPairIndex)
             lessonList.addView(row)
 
             // Перемена рисуется строго ПОСЛЕ пары, к которой привязан breakAfterMin.
             // Сайт отдаёт «перемена N мин» в карточке КАЖДОЙ пары, включая последнюю
-            // за день — плашка после последней пары лишняя, поэтому режем по позиции:
-            // рисуем только если это НЕ последняя пара дня (баг раунда №1).
+            // за день — плашка после последней пары лишняя, поэтому режем по позиции.
             val gapMin = lesson.breakAfterMin ?: 0
             if (gapMin > 0 && index < sorted.lastIndex) {
                 val plate = layoutInflater.inflate(R.layout.item_break, lessonList, false)
@@ -169,7 +223,15 @@ class DayPageFragment : Fragment() {
     }
 
     /** Заполняет одну карточку пары [R.layout.item_lesson]. */
-    private fun bindRow(row: View, lesson: Lesson, ownSubgroup: Int, nowMin: Int, todayYmd: Int, isNextPair: Boolean) {
+    private fun bindRow(
+        row: View,
+        lesson: Lesson,
+        ownSubgroup: Int,
+        useFullSubject: Boolean,
+        nowMin: Int,
+        todayYmd: Int,
+        isNextPair: Boolean
+    ) {
         val timeView = row.findViewById<TextView>(R.id.lesson_time)
         val pairView = row.findViewById<TextView>(R.id.lesson_pair)
         val subjectView = row.findViewById<TextView>(R.id.lesson_subject)
@@ -181,13 +243,19 @@ class DayPageFragment : Fragment() {
         timeView.text = "${minutesToHHmm(lesson.startTimeMin)} – ${minutesToHHmm(lesson.endTimeMin)}"
         // Номер пары: римскими и обычными цифрами — «II пара · 2».
         pairView.text = getString(R.string.pair_label, romanPairNumber(lesson.pairNumber), lesson.pairNumber)
-        subjectView.text = lesson.subject
+        subjectView.text = lesson.displaySubject(useFullSubject)
         topicView.text = lesson.topic
         topicView.visibility = if (lesson.topic.isBlank()) View.GONE else View.VISIBLE
 
-        val accent = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.accent)
-        val dim = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.text_dim)
-        val cardBg = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.card_bg)
+        val accent = ContextCompat.getColor(requireContext(), R.color.accent)
+        val dim = ContextCompat.getColor(requireContext(), R.color.text_dim)
+        val ownSubgroupBg = ContextCompat.getColor(requireContext(), R.color.own_subgroup_bg)
+
+        // Сбрасываем возможную подсветку от прошлого пересчёта.
+        row.background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_card)
+        row.alpha = 1f
+        statusView.text = ""
+        statusView.setBackgroundColor(0)
 
         // Принадлежность дня важнее «времени суток»: статусы и рамка показываются только
         // для пар сегодняшнего дня. Прошлые дни — тусклые без всяких статусов.
@@ -205,13 +273,9 @@ class DayPageFragment : Fragment() {
                 }
                 LessonStatus.FUTURE -> if (isNextPair) {
                     // Ближайшая пара дня — рамка акцентного цвета.
-                    row.background = androidx.core.content.ContextCompat.getDrawable(
-                        requireContext(), R.drawable.bg_card_highlight)
+                    row.background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_card_highlight)
                 }
             }
-        } else {
-            statusView.text = ""
-            row.alpha = 1f
         }
 
         // Если в паре есть только чужая подгруппа (и она не общая) — приглушённое начертание.
@@ -225,26 +289,23 @@ class DayPageFragment : Fragment() {
         for (sg in lesson.subgroups.sortedBy { it.number }) {
             val sgRow = layoutInflater.inflate(R.layout.item_subgroup, subGroupContainer, false)
             val sgText = sgRow.findViewById<TextView>(R.id.subgroup_text)
-            sgRow.tag = null
 
-            // Общая пара тоже показывает преподавателя и аудиторию (если они есть).
             sgText.text = buildList {
-                add(if (sg.common) getString(R.string.subgroup_common) else "Подгр. ${sg.number}")
+                add(if (sg.common) getString(R.string.subgroup_common)
+                else getString(R.string.subgroup_label, sg.number))
                 if (sg.teacher.isNotBlank()) add(sg.teacher)
-                if (sg.room.isNotBlank()) add("ауд. ${sg.room}")
+                if (sg.room.isNotBlank()) add(getString(R.string.room_label, sg.room))
             }.joinToString(" · ")
+
+            sgText.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_dim))
+            sgRow.setBackgroundColor(0)
 
             if (!sg.common && sg.number == ownSubgroup) {
                 sgText.setTextColor(accent)
-                sgRow.setBackgroundColor(cardBg)
+                sgRow.setBackgroundColor(ownSubgroupBg)
             }
 
             subGroupContainer.addView(sgRow)
         }
-    }
-
-    private fun romanPairNumber(n: Int): String = when (n) {
-        1 -> "I"; 2 -> "II"; 3 -> "III"; 4 -> "IV"; 5 -> "V"
-        else -> n.toString()
     }
 }

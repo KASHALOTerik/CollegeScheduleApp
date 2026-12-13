@@ -10,12 +10,22 @@ import java.util.Locale
 
 /**
  * Офлайн-кэш расписания: JSON на дату в SharedPreferences.
- * Ключи вида «day_2026-12-09». Виджет читает ТОЛЬКО отсюда,
- * чтобы не будить сеть каждый тик.
+ * Ключи вида «day_2026-12-09»; рядом лежит «fetch_2026-12-09» — время
+ * последней успешной загрузки (мс), чтобы не дёргать сеть чаще TTL.
+ * Виджет читает ТОЛЬКО отсюда, чтобы не будить сеть каждый тик.
  */
 object ScheduleCache {
 
     private const val FILE = "ishnk_cache"
+    private const val KEY_DAY_PREFIX = "day_"
+    private const val KEY_FETCH_PREFIX = "fetch_"
+
+    /** Насколько свежими считать данные, прежде чем снова идти в сеть.
+     *  Раз в час — чтобы не создавать лишнюю нагрузку на сайт колледжа. */
+    const val FETCH_TTL_MINUTES = 60L
+
+    /** Сколько дней хранить в кэше. */
+    private const val KEEP_DAYS = 60
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -32,6 +42,7 @@ object ScheduleCache {
                 put("st", l.startTimeMin)
                 put("en", l.endTimeMin)
                 put("s", l.subject)
+                put("sf", l.subjectFull)
                 put("t", l.topic)
                 // Новая схема перемены: «ba» — длительность перемены ПОСЛЕ пары,
                 // null → ключ просто не пишем. При overwrite старого кэша дня
@@ -52,12 +63,26 @@ object ScheduleCache {
             }
             arr.put(o)
         }
-        prefs(context).edit().putString(key(dateIso), arr.toString()).apply()
+        prefs(context).edit()
+            .putString(key(dateIso), arr.toString())
+            .putLong(fetchKey(dateIso), System.currentTimeMillis())
+            .apply()
     }
 
     fun has(context: Context, dateIso: String): Boolean =
         prefs(context).contains(key(dateIso)) &&
             !prefs(context).getString(key(dateIso), null).isNullOrBlank()
+
+    /** Время последней успешной загрузки дня (0 — неизвестно/старый кэш). */
+    fun lastFetch(context: Context, dateIso: String): Long =
+        prefs(context).getLong(fetchKey(dateIso), 0L)
+
+    /** Данные моложе [FETCH_TTL_MINUTES] — сеть не нужна. */
+    fun isFresh(context: Context, dateIso: String): Boolean {
+        val saved = lastFetch(context, dateIso)
+        if (saved <= 0L) return false
+        return System.currentTimeMillis() - saved < FETCH_TTL_MINUTES * 60_000L
+    }
 
     /** null — если запись отсутствует или повреждена. */
     fun load(context: Context, dateIso: String): List<Lesson>? {
@@ -87,6 +112,7 @@ object ScheduleCache {
                         startTimeMin = o.getInt("st"),
                         endTimeMin = o.getInt("en"),
                         subject = o.optString("s", ""),
+                        subjectFull = o.optString("sf", ""),
                         topic = o.optString("t", ""),
                         subgroups = subgroups,
                         // date: сначала из записи, иначе — из ключа дня (YYYYMMDD),
@@ -100,29 +126,54 @@ object ScheduleCache {
             list.sortedBy { it.pairNumber }
         } catch (e: Exception) {
             // повреждённый кэш — вычищаем и просим перезагрузку
-            prefs(context).edit().remove(key(dateIso)).apply()
+            prefs(context).edit().remove(key(dateIso)).remove(fetchKey(dateIso)).apply()
             null
         }
     }
 
-    private fun key(dateIso: String) = "day_$dateIso"
+    /**
+     * Удаляет дни старше [KEEP_DAYS] (и их отметки времени).
+     * Вызывается при старте приложения, чтобы SharedPreferences не пух без границ.
+     */
+    fun pruneOld(context: Context) {
+        val p = prefs(context)
+        val threshold = parseDateIso(todayIso()) ?: return
+        threshold.add(Calendar.DAY_OF_MONTH, -KEEP_DAYS)
+        val editor = p.edit()
+        var changed = false
+        for (k in p.all.keys) {
+            if (!k.startsWith(KEY_DAY_PREFIX) && !k.startsWith(KEY_FETCH_PREFIX)) continue
+            val iso = k.removePrefix(KEY_DAY_PREFIX).removePrefix(KEY_FETCH_PREFIX)
+            val day = parseDateIso(iso) ?: continue
+            if (day.before(threshold)) {
+                editor.remove(k)
+                changed = true
+            }
+        }
+        if (changed) editor.apply()
+    }
+
+    private fun key(dateIso: String) = "$KEY_DAY_PREFIX$dateIso"
+
+    private fun fetchKey(dateIso: String) = "$KEY_FETCH_PREFIX$dateIso"
 
     // ---------- даты (minSdk 21, поэтому Calendar, не java.time) ----------
 
     fun todayIso(): String {
         val c = Calendar.getInstance()
-        return "%04d-%02d-%02d".format(
+        return isoOf(c)
+    }
+
+    fun isoOf(c: Calendar): String =
+        "%04d-%02d-%02d".format(
             Locale.US, c.get(Calendar.YEAR),
             c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
-    }
 
     /** Следующий календарный день к ISO-дате. */
     fun plusOneDay(dateIso: String): String {
         val c = parseDateIso(dateIso) ?: return dateIso
         c.add(Calendar.DAY_OF_MONTH, 1)
-        return "%04d-%02d-%02d".format(
-            Locale.US, c.get(Calendar.YEAR),
-            c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+        return isoOf(c)
     }
 
     /** ISO-дата -> Calendar (ноль часов дня). */

@@ -67,6 +67,41 @@
                 android:textSize="15sp" />
         </RadioGroup>
 
+        <TextView
+            android:id="@+id/refresh_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/settings_refresh_note"
+            android:textColor="@color/text_dim"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/exact_alarm_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:text="@string/settings_exact_alarm_label"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/exact_alarm_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/text_dim"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btn_exact_alarm"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/settings_exact_alarm_button"
+            android:textColor="@color/accent" />
+
         <Button
             android:id="@+id/btn_save"
             android:layout_width="match_parent"
@@ -84,5 +119,14 @@
             android:layout_marginTop="8dp"
             android:text="@string/btn_back"
             android:textColor="@color/text_dim" />
+
+        <TextView
+            android:id="@+id/settings_version"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:textColor="@color/text_dim"
+            android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

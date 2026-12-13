@@ -6,23 +6,29 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 import com.example.ishnkschedule.R
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
-import com.example.ishnkschedule.ui.MainActivity
 import com.example.ishnkschedule.model.Lesson
-import com.example.ishnkschedule.model.LessonStatus
+import com.example.ishnkschedule.model.displaySubject
+import com.example.ishnkschedule.model.isRelevantFor
 import com.example.ishnkschedule.model.minutesToHHmm
+import com.example.ishnkschedule.ui.MainActivity
 import java.util.Calendar
 
 /**
- * Единая логика отрисовки виджета: вычисляет следующую пару сегодня,
- * остаток до её начала и первую пару завтра — из кэша (сеть не будит).
+ * Единая логика отрисовки виджета (только из кэша, без сети).
+ *
+ * Днём: следующая ещё не начавшаяся пара сегодня + отсчёт + первая пара завтра.
+ * Ночью (до 5:00 и после конца последней пары): первая пара ближайшего учебного
+ * дня + пометка «обновление с 5:00», без ложного отсчёта.
  */
 object WidgetRefresher {
 
     private const val TAG = "WidgetRefresher"
+    private const val DAY_START_MIN = 5 * 60
 
     /** Перерисовать все установленные экземпляры виджета. */
     fun refreshAll(context: Context) {
@@ -36,44 +42,89 @@ object WidgetRefresher {
         }
     }
 
-    private fun render(context: Context, mgr: AppWidgetManager, widgetId: Int) {
+    /**
+     * Минута окончания последней нужной пары сегодня или null, если пар нет/нет кэша.
+     * По ней определяется, до какого момента виджет продолжает обновляться.
+     */
+    fun activeEndMinute(context: Context): Int? {
+        val lessons = ScheduleCache.load(context, ScheduleCache.todayIso()).orEmpty()
+        val relevant = lessons.filter { it.isRelevant(AppPrefs.ownSubgroup(context)) }
+        return relevant.maxOfOrNull { it.endTimeMin }
+    }
+
+    /** Собрать RemoteViews по текущему времени и кэшу (без привязки к экземпляру). */
+    fun buildViews(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_view)
 
         val todayIso = ScheduleCache.todayIso()
         val tomorrowIso = ScheduleCache.plusOneDay(todayIso)
         val ownSubgroup = AppPrefs.ownSubgroup(context)
+        val useFullSubject = AppPrefs.useFullSubject(context)
+
+        val nowCal = Calendar.getInstance()
+        val nowMin = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
+        val nowSecOfDay = nowMin * 60 + nowCal.get(Calendar.SECOND)
 
         val lessonsToday = ScheduleCache.load(context, todayIso).orEmpty()
         val relevantToday = lessonsToday.filter { it.isRelevant(ownSubgroup) }
+        val endToday = relevantToday.maxOfOrNull { it.endTimeMin }
 
-        val nowCal = Calendar.getInstance()
-        val nowSecOfDay = nowCal.get(Calendar.HOUR_OF_DAY) * 3600 +
-            nowCal.get(Calendar.MINUTE) * 60 + nowCal.get(Calendar.SECOND)
+        // Ночь: до 5:00 или после последней пары (если пары сегодня вообще были).
+        val night = nowMin < DAY_START_MIN || (endToday != null && nowMin > endToday)
 
-        // «Следующая пара» — только первая ещё НЕ начавшаяся Relevant-пара сегодня
-        // (начало строго позже текущего момента). Пары, которые уже идут или закончились,
-        // как «следующие» не показываем. Все кэшированные пары принадлежат todayIso.
-        val nextPair = relevantToday.filter { it.startTimeMin * 60 > nowSecOfDay }
+        if (night) {
+            renderNight(context, views, todayIso, tomorrowIso, ownSubgroup, useFullSubject, nowMin)
+        } else {
+            renderDay(context, views, todayIso, tomorrowIso, relevantToday, ownSubgroup,
+                useFullSubject, nowSecOfDay)
+        }
+        return views
+    }
+
+    private fun render(context: Context, mgr: AppWidgetManager, widgetId: Int) {
+        mgr.updateAppWidget(widgetId, buildViews(context))
+    }
+
+    /** Обычный режим: следующая пара сегодня + первая завтра. */
+    private fun renderDay(
+        context: Context,
+        views: RemoteViews,
+        todayIso: String,
+        tomorrowIso: String,
+        relevantToday: List<Lesson>,
+        ownSubgroup: Int,
+        useFullSubject: Boolean,
+        nowSecOfDay: Int
+    ) {
+        val nextPair = relevantToday
+            .filter { it.startTimeMin * 60 > nowSecOfDay }
             .minByOrNull { it.startTimeMin }
 
         if (nextPair != null) {
             views.setTextViewText(R.id.widget_time, minutesToHHmm(nextPair.startTimeMin))
-            views.setTextViewText(R.id.widget_subject, prefix(nextPair, ownSubgroup))
+            views.setTextViewText(R.id.widget_subject,
+                prefix(context, nextPair, ownSubgroup, useFullSubject))
+            val d = details(context, nextPair, ownSubgroup)
+            views.setTextViewText(R.id.widget_details, d)
+            views.setViewVisibility(R.id.widget_details,
+                if (d.isBlank()) View.GONE else View.VISIBLE)
             setCountdown(views, nextPair.startTimeMin * 60 - nowSecOfDay)
-            views.setTextViewText(R.id.widget_state, "до начала")
-            views.setViewVisibility(R.id.widget_countdown, android.view.View.VISIBLE)
+            views.setTextViewText(R.id.widget_state, context.getString(R.string.widget_state_before))
+            views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
         } else {
-            // пар сегодня больше нет (все Future-пары исчерпаны или день пуст)
+            // Пар на сегодня нет (или все — чужая подгруппа).
             views.setTextViewText(R.id.widget_time, "")
             views.setTextViewText(R.id.widget_subject,
-                context.getString(R.string.widget_next_empty))
+                context.getString(R.string.widget_no_lessons_short))
+            views.setTextViewText(R.id.widget_details, "")
+            views.setViewVisibility(R.id.widget_details, View.GONE)
             setCountdown(views, 0)
             views.setTextViewText(R.id.widget_state, "")
-            views.setViewVisibility(R.id.widget_countdown, android.view.View.GONE)
+            views.setViewVisibility(R.id.widget_countdown, View.GONE)
         }
 
-        // Завтра — первая Relevant-пара. Строку показываем ВСЕГДА:
-        // кэша на завтра нет (загрузка ещё идёт) → «неизвестно», день пуст → «занятий нет».
+        // Завтра — первая пара. Строку показываем всегда: нет кэша → «неизвестно»,
+        // пустой день → «занятий нет».
         val lessonsTomorrow = ScheduleCache.load(context, tomorrowIso)
         if (lessonsTomorrow == null) {
             views.setTextViewText(R.id.widget_tomorrow,
@@ -84,36 +135,112 @@ object WidgetRefresher {
             if (firstTomorrow != null) {
                 views.setTextViewText(R.id.widget_tomorrow,
                     context.getString(R.string.widget_tomorrow_first,
-                        minutesToHHmm(firstTomorrow.startTimeMin), prefix(firstTomorrow, ownSubgroup)))
+                        minutesToHHmm(firstTomorrow.startTimeMin),
+                        prefix(context, firstTomorrow, ownSubgroup, useFullSubject)))
             } else {
                 views.setTextViewText(R.id.widget_tomorrow,
                     context.getString(R.string.widget_tomorrow_none))
             }
         }
-        views.setViewVisibility(R.id.widget_tomorrow, android.view.View.VISIBLE)
+        views.setViewVisibility(R.id.widget_tomorrow, View.VISIBLE)
 
-        // Тап по виджету открывает приложение на расписании сегодняшнего дня.
-        val openToday = Intent(context, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_DATE_ISO, todayIso)
+        setOpenIntent(context, views, todayIso)
+    }
+
+    /**
+     * Ночь: показываем первую пару ближайшего учебного дня (до 5:00 — сегодняшнего,
+     * после последней пары — завтрашнего) и честную пометку «обновление с 5:00».
+     */
+    private fun renderNight(
+        context: Context,
+        views: RemoteViews,
+        todayIso: String,
+        tomorrowIso: String,
+        ownSubgroup: Int,
+        useFullSubject: Boolean,
+        nowMin: Int
+    ) {
+        val targetIso = if (nowMin < DAY_START_MIN) todayIso else tomorrowIso
+        val lessons = ScheduleCache.load(context, targetIso)
+        val first = lessons.orEmpty()
+            .filter { it.isRelevant(ownSubgroup) }
+            .minByOrNull { it.startTimeMin }
+
+        when {
+            first != null -> {
+                views.setTextViewText(R.id.widget_time, minutesToHHmm(first.startTimeMin))
+                views.setTextViewText(R.id.widget_subject,
+                    prefix(context, first, ownSubgroup, useFullSubject))
+                val d = details(context, first, ownSubgroup)
+                views.setTextViewText(R.id.widget_details, d)
+                views.setViewVisibility(R.id.widget_details,
+                    if (d.isBlank()) View.GONE else View.VISIBLE)
+            }
+            lessons == null -> {
+                views.setTextViewText(R.id.widget_time, "")
+                views.setTextViewText(R.id.widget_subject,
+                    context.getString(R.string.widget_tomorrow_unknown))
+                views.setTextViewText(R.id.widget_details, "")
+                views.setViewVisibility(R.id.widget_details, View.GONE)
+            }
+            else -> {
+                views.setTextViewText(R.id.widget_time, "")
+                views.setTextViewText(R.id.widget_subject,
+                    context.getString(R.string.widget_no_lessons_short))
+                views.setTextViewText(R.id.widget_details, "")
+                views.setViewVisibility(R.id.widget_details, View.GONE)
+            }
+        }
+
+        // Отсчёта ночью нет — только честная пометка, когда начнётся обновление.
+        setCountdown(views, 0)
+        views.setViewVisibility(R.id.widget_countdown, View.GONE)
+        views.setTextViewText(R.id.widget_state, context.getString(R.string.widget_state_night))
+        views.setViewVisibility(R.id.widget_tomorrow, View.GONE)
+
+        setOpenIntent(context, views, targetIso)
+    }
+
+    private fun setOpenIntent(context: Context, views: RemoteViews, dateIso: String) {
+        val open = Intent(context, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_DATE_ISO, dateIso)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         views.setOnClickPendingIntent(
             R.id.widget_root,
-            PendingIntent.getActivity(context, 0, openToday,
+            PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-
-        mgr.updateAppWidget(widgetId, views)
     }
 
     /** «Предмет — подгр. N» (или просто предмет для общей пары). */
-    private fun prefix(lesson: Lesson, ownSubgroup: Int): String {
+    private fun prefix(
+        context: Context,
+        lesson: Lesson,
+        ownSubgroup: Int,
+        useFullSubject: Boolean
+    ): String {
         val sub = lesson.subgroups.firstOrNull { !it.common && it.number == ownSubgroup }
-        val base = if (lesson.topic.isNotBlank() && lesson.subject.isNotBlank())
-            "${lesson.subject} · ${lesson.topic}" else lesson.subject
-        return if (sub != null) "$base — подгр. ${sub.number}" else base
+        val base = lesson.displaySubject(useFullSubject)
+        return if (sub != null) context.getString(R.string.widget_subject_subgroup, base, sub.number)
+        else base
     }
 
-    /** Остаток в секундах -> «Ч:ММ» или «−Н/Д». */
+    /** «ауд. X · ФИО» для нужной подгруппы (или общей пары). */
+    private fun details(context: Context, lesson: Lesson, ownSubgroup: Int): String {
+        val sg = lesson.subgroups.firstOrNull { !it.common && it.number == ownSubgroup }
+            ?: lesson.subgroups.firstOrNull { it.common }
+            ?: lesson.subgroups.firstOrNull()
+        val parts = mutableListOf<String>()
+        if (sg?.room?.isNotBlank() == true) {
+            parts.add(context.getString(R.string.room_label, sg.room))
+        }
+        if (sg?.teacher?.isNotBlank() == true) {
+            parts.add(sg.teacher)
+        }
+        return parts.joinToString(" · ")
+    }
+
+    /** Остаток в секундах -> «Ч:ММ». */
     private fun setCountdown(views: RemoteViews, secondsLeft: Int) {
         if (secondsLeft <= 0) {
             views.setTextViewText(R.id.widget_countdown, "0:00")

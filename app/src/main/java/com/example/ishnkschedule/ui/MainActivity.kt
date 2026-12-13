@@ -1,25 +1,33 @@
 package com.example.ishnkschedule.ui
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.View
+import android.os.Handler
+import android.os.Looper
 import android.widget.ImageButton
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.viewpager2.widget.ViewPager2
 import com.example.ishnkschedule.R
+import com.example.ishnkschedule.alarm.AlarmScheduler
+import com.example.ishnkschedule.alarm.ExactAlarmPermission
 import com.example.ishnkschedule.cache.ScheduleCache
+import com.example.ishnkschedule.widget.WidgetRefresher
 import com.example.ishnkschedule.widget.WidgetUpdateReceiver
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 /**
- * Главный экран: ViewPager2 с страницами-днями ([DayPageFragment]).
- * Переключение дней — нативный свайп пейджера; здесь только верхняя дата,
- * кнопки «Сегодня» / настройки и обработка даты из уведомления/виджета.
+ * Главный экран: ViewPager2 со страницами-днями ([DayPageFragment]).
+ * Переключение дней — нативный свайп пейджера; здесь верхняя дата,
+ * кнопки «Сегодня» / настройки, выбор даты, обработка даты из уведомления/виджета
+ * и минутный пересчёт статусов. После полуночи «сегодня» переезжает на новый день.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -30,11 +38,39 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var pager: ViewPager2
     private lateinit var dateLabel: TextView
-    private val adapter by lazy { DayPagerAdapter(this) }
+    private lateinit var adapter: DayPagerAdapter
+
+    /** «Сегодня» на момент последней проверки — чтобы заметить полночь. */
+    private var currentTodayIso = ScheduleCache.todayIso()
+
+    /** Пока адаптер пересоздаётся, коллбэк пейджера не должен менять заголовок. */
+    private var rebasingPager = false
+
+    private val minuteTicker = Handler(Looper.getMainLooper())
+    private val minuteRunnable = object : Runnable {
+        override fun run() {
+            tick()
+            minuteTicker.postDelayed(this, delayToNextMinute())
+        }
+    }
+
+    private val settingsLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            // Настройки могли сменить группу/подгруппу — пересоздаём страницы,
+            // чтобы они перечитали кэш и настройки, не дожидаясь перезапуска.
+            val viewedIso = adapter.dateAtPosition(pager.currentItem)
+            rebasePager(viewedIso)
+            WidgetRefresher.refreshAll(applicationContext)
+            AlarmScheduler.rescheduleForToday(applicationContext)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        // Старые дни из кэша больше не нужны — чистим в фоне.
+        Thread { ScheduleCache.pruneOld(applicationContext) }.start()
 
         // Разрешение на уведомления (Android 13+). Без него напоминания молча не показываются.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -42,43 +78,144 @@ class MainActivity : AppCompatActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_CODE_NOTIFICATIONS)
         }
 
+        // Разрешение на точные будильники: один раз при первом запуске + кнопка в настройках.
+        ExactAlarmPermission.requestOnce(this)
+
         pager = findViewById(R.id.pager)
         dateLabel = findViewById(R.id.date_label)
+        adapter = DayPagerAdapter(this)
         pager.adapter = adapter
-        // Страницы всегда подгружаются по краям, чтобы свайп был плавным.
         pager.offscreenPageLimit = 1
 
-        // Перевод дня — нативный свайп; заголовок обновляем на смене страницы.
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                dateLabel.text = prettyDate(adapter.dateAtPosition(position))
+                if (rebasingPager) return
+                val iso = adapter.dateAtPosition(position)
+                dateLabel.text = labelFor(iso)
+                // Соседние страницы создаются заранее и сеть не трогают;
+                // видимой странице разрешаем докачать день.
+                supportFragmentManager.fragments
+                    .filterIsInstance<DayPageFragment>()
+                    .firstOrNull { it.dateIso() == iso }
+                    ?.onShown()
             }
         })
 
-        // Каждое открытие приложения гарантирует, что 60-секундный тикер виджета
-        // запущен (иначе после установки без перезагрузки счётчик «до звонка» стоит).
+        // Каждое открытие приложения гарантирует, что тикер виджета запущен.
         runCatching { WidgetUpdateReceiver.scheduleTicker(applicationContext) }
 
-        findViewById<TextView>(R.id.btn_today).setOnClickListener { jumpToToday() }
-        findViewById<ImageButton>(R.id.btn_settings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
+        findViewById<TextView>(R.id.btn_today).setOnClickListener {
+            checkDayChange()
+            pager.setCurrentItem(DayPagerAdapter.TODAY_INDEX, true)
         }
+        findViewById<ImageButton>(R.id.btn_settings).setOnClickListener {
+            settingsLauncher.launch(Intent(this, SettingsActivity::class.java))
+        }
+        // Тап по дате — выбор дня без долгих свайпов.
+        dateLabel.setOnClickListener { showDatePicker() }
 
         // Дата из уведомления/виджета → прыжок к этому дню; по умолчанию — сегодня.
-        val initial = intent.getStringExtra(EXTRA_DATE_ISO) ?: ScheduleCache.todayIso()
-        pager.setCurrentItem(adapter.positionOf(initial), false)
-        jumpToTodayIfNeeded(initial)
+        val initial = intent.getStringExtra(EXTRA_DATE_ISO) ?: currentTodayIso
+        showDate(initial, smooth = false)
     }
 
-    private fun jumpToToday() {
-        pager.setCurrentItem(DayPagerAdapter.TODAY_INDEX, true)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        checkDayChange()
+        intent.getStringExtra(EXTRA_DATE_ISO)?.let { showDate(it) }
     }
 
-    /** Если в intent пришла дата — показать её; если это «сегодня» — просто центрируем пейджер. */
-    private fun jumpToTodayIfNeeded(initialIso: String) {
-        if (initialIso == ScheduleCache.todayIso()) {
-            // Убедимся, что сегодня действительно на экране (могло прийти до setCurrentItem).
-            pager.post { pager.setCurrentItem(DayPagerAdapter.TODAY_INDEX, false) }
+    override fun onResume() {
+        super.onResume()
+        checkDayChange()
+        dateLabel.text = labelFor(adapter.dateAtPosition(pager.currentItem))
+        currentDayFragment()?.refreshStatuses()
+        minuteTicker.removeCallbacks(minuteRunnable)
+        minuteTicker.postDelayed(minuteRunnable, delayToNextMinute())
+    }
+
+    override fun onPause() {
+        super.onPause()
+        minuteTicker.removeCallbacks(minuteRunnable)
+    }
+
+    /** Открыт ли сейчас в пейджере день [dateIso] (для разрешения сетевой загрузки). */
+    fun isCurrentDate(dateIso: String): Boolean {
+        if (!::adapter.isInitialized || !::pager.isInitialized) return false
+        return adapter.dateAtPosition(pager.currentItem) == dateIso
+    }
+
+    /** Раз в минуту: полночь и подписи «идёт сейчас» / рамка следующей пары. */
+    private fun tick() {
+        checkDayChange()
+        currentDayFragment()?.refreshStatuses()
+    }
+
+    /**
+     * Если наступил новый день:
+     * - открыт сегодняшний день → переходим на новый сегодняшний;
+     * - открыт любой другой день → остаёмся на нём.
+     */
+    private fun checkDayChange() {
+        val nowIso = ScheduleCache.todayIso()
+        if (nowIso == currentTodayIso) return
+
+        val viewedIso = adapter.dateAtPosition(pager.currentItem)
+        val wasToday = viewedIso == currentTodayIso
+        currentTodayIso = nowIso
+        rebasePager(if (wasToday) nowIso else viewedIso)
+
+        AlarmScheduler.rescheduleForToday(applicationContext)
+        WidgetRefresher.refreshAll(applicationContext)
+    }
+
+    /** Пересоздать адаптер (новые страницы перечитают кэш) и остаться на [dateIso]. */
+    private fun rebasePager(dateIso: String) {
+        rebasingPager = true
+        adapter = DayPagerAdapter(this)
+        pager.adapter = adapter
+        pager.setCurrentItem(adapter.positionOf(dateIso), false)
+        dateLabel.text = labelFor(dateIso)
+        pager.post { rebasingPager = false }
+    }
+
+    private fun showDate(dateIso: String, smooth: Boolean = false) {
+        pager.setCurrentItem(adapter.positionOf(dateIso), smooth)
+        dateLabel.text = labelFor(dateIso)
+    }
+
+    private fun showDatePicker() {
+        val current = ScheduleCache.parseDateIso(adapter.dateAtPosition(pager.currentItem))
+            ?: Calendar.getInstance()
+        DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                val c = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, month)
+                    set(Calendar.DAY_OF_MONTH, day)
+                }
+                showDate(ScheduleCache.isoOf(c))
+            },
+            current.get(Calendar.YEAR),
+            current.get(Calendar.MONTH),
+            current.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    private fun currentDayFragment(): DayPageFragment? =
+        supportFragmentManager.fragments
+            .filterIsInstance<DayPageFragment>()
+            .firstOrNull { it.isResumed }
+
+    /** «Сегодня, 9 декабря 2026, среда» / «Завтра, …» / просто дата. */
+    private fun labelFor(dateIso: String): String {
+        val pretty = prettyDate(dateIso)
+        return when (dateIso) {
+            currentTodayIso -> getString(R.string.date_today, pretty)
+            ScheduleCache.plusOneDay(currentTodayIso) -> getString(R.string.date_tomorrow, pretty)
+            else -> pretty
         }
     }
 
@@ -87,5 +224,11 @@ class MainActivity : AppCompatActivity() {
         val cal = ScheduleCache.parseDateIso(dateIso) ?: return dateIso
         val fmt = SimpleDateFormat("d MMMM yyyy, EEEE", Locale("ru"))
         return fmt.format(cal.time)
+    }
+
+    private fun delayToNextMinute(): Long {
+        val c = Calendar.getInstance()
+        val passed = c.get(Calendar.SECOND) * 1000L + c.get(Calendar.MILLISECOND)
+        return (60_000L - passed).coerceAtLeast(1_000L)
     }
 }

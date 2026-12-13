@@ -7,8 +7,10 @@ data class Lesson(
     val pairNumber: Int,                 // I..V -> 1..5
     val startTimeMin: Int,               // минуты от 00:00 (например 8*60+30)
     val endTimeMin: Int,
-    val subject: String,
-    val topic: String = "",              // тема занятия (small в HTML), может быть пустым
+    val subject: String,                 // короткое название («Физ-ра»)
+    /** Полное название предмета («Физическая культура»); заготовка для будущей настройки. */
+    val subjectFull: String = "",
+    val topic: String = "",              // тема занятия, может быть пустым
     val subgroups: List<SubgroupLesson> = emptyList(),
     /** Календарная дата пары YYYYMMDD (0 — неизвестна; проставляется из кэша). */
     val date: Int = 0,
@@ -33,6 +35,10 @@ data class SubgroupLesson(
 fun Lesson.hasOwnSubgroup(ownSubgroup: Int): Boolean =
     subgroups.any { !it.common && it.number == ownSubgroup }
 
+/** Пара полезна пользователю: непустая и общая либо его подгруппа. */
+fun Lesson.isRelevantFor(ownSubgroup: Int): Boolean =
+    subject.isNotBlank() && subgroups.any { it.common || it.number == ownSubgroup }
+
 /** Статус пары относительно текущего времени. */
 enum class LessonStatus { PAST, CURRENT, FUTURE }
 
@@ -40,6 +46,16 @@ fun Lesson.status(nowMin: Int): LessonStatus = when {
     nowMin >= endTimeMin -> LessonStatus.PAST
     nowMin >= startTimeMin -> LessonStatus.CURRENT
     else -> LessonStatus.FUTURE
+}
+
+/** Короткое или полное название предмета — по будущей настройке. */
+fun Lesson.displaySubject(useFull: Boolean): String =
+    if (useFull && subjectFull.isNotBlank()) subjectFull else subject
+
+/** Номер пары римскими цифрами (I..VI), дальше — арабскими. */
+fun romanPairNumber(n: Int): String = when (n) {
+    1 -> "I"; 2 -> "II"; 3 -> "III"; 4 -> "IV"; 5 -> "V"; 6 -> "VI"
+    else -> n.toString()
 }
 
 /** Формат 08:30 из минут. */

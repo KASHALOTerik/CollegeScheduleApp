@@ -12,37 +12,34 @@ import com.example.ishnkschedule.model.status
 import java.util.Calendar
 
 /**
- * Разовые точные будильники: за LEAD_MINUTES до начала каждой пары.
+ * Разовые будильники: за N минут до начала каждой пары (по умолчанию 5).
  * В каждый Intent кладутся extras «date_iso» (ISO-дата дня) и «pair_number»
  * (номер пары), по которым NotificationReceiver найдёт конкретную пару в кэше.
  * Ключи запланированных будильников хранятся в prefs (key "scheduled_alarms",
  * список «дата|пара»), чтобы их можно было точно отменить при пересчёте.
+ *
+ * Если точные будильники запрещены — используем неточное окно, а не молчим.
  */
 object AlarmScheduler {
 
     const val ACTION_NOTIFICATION = "com.example.ishnkschedule.action.NOTIFICATION"
-    private const val LEAD_MINUTES = 15
 
     /** Пересобрать будильники для сегодняшнего дня из кэша. */
     fun rescheduleForToday(context: Context) {
         cancelAll(context)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val am = alarmManager(context)
-            if (!am.canScheduleExactAlarms()) return // без разрешения точных — тихо пропускаем
-        }
-
         val today = ScheduleCache.todayIso()
         val lessons = ScheduleCache.load(context, today) ?: return
         val nowMin = ScheduleCache.currentMinuteOfDay()
+        val lead = AppPrefs.reminderLeadMinutes(context)
         val calendarToday = ScheduleCache.parseDateIso(today) ?: return
         val scheduled = mutableListOf<String>()
 
         for (l in lessons) {
-            if (l.status(nowMin) != LessonStatus.FUTURE) continue //_past/current — уже поздно
+            if (l.status(nowMin) != LessonStatus.FUTURE) continue // past/current — уже поздно
             if (l.subject.isBlank() || l.subgroups.isEmpty()) continue
 
-            val alarmMinuteOfDay = l.startTimeMin - LEAD_MINUTES
+            val alarmMinuteOfDay = l.startTimeMin - lead
             if (alarmMinuteOfDay < 0) continue
             calendarToday.set(Calendar.HOUR_OF_DAY, alarmMinuteOfDay / 60)
             calendarToday.set(Calendar.MINUTE, alarmMinuteOfDay % 60)
@@ -52,7 +49,10 @@ object AlarmScheduler {
             scheduled.add("$today|${l.pairNumber}")
         }
 
-        AppPrefs.prefs(context).edit().putString("scheduled_alarms", scheduled.joinToString(",")).apply()
+        AppPrefs.prefs(context).edit()
+            .putString("scheduled_alarms", scheduled.joinToString(","))
+            .putString(AppPrefs.KEY_ALARMS_DATE, today)
+            .apply()
     }
 
     /** Отменить все будильники, которые мы ставили. */
@@ -68,8 +68,15 @@ object AlarmScheduler {
                 } catch (_: Exception) {}
             }
         }
-        AppPrefs.prefs(context).edit().remove("scheduled_alarms").apply()
+        AppPrefs.prefs(context).edit()
+            .remove("scheduled_alarms")
+            .remove(AppPrefs.KEY_ALARMS_DATE)
+            .apply()
     }
+
+    /** Ставились ли уже напоминания именно на [dateIso] (чтобы не пересобирать каждую минуту). */
+    fun scheduledFor(context: Context, dateIso: String): Boolean =
+        AppPrefs.prefs(context).getString(AppPrefs.KEY_ALARMS_DATE, null) == dateIso
 
     private fun alarmManager(context: Context): AlarmManager =
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -84,7 +91,7 @@ object AlarmScheduler {
                 am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi)
             }
         } catch (e: SecurityException) {
-            // нет SCHEDULE_EXACT_ALARM — падает на окно в 10 минут
+            // Нет разрешения на точные будильники — ставим неточное окно ±5 минут.
             am.setWindow(AlarmManager.RTC_WAKEUP, triggerAt - 5 * 60_000L, 10 * 60_000L, pi)
         }
     }

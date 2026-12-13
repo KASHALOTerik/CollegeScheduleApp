@@ -4,6 +4,7 @@
     <color name="card_bg">#FF22242A</color>
     <color name="accent">#FF9FB2D8</color>
     <color name="accent_border">#B39FB2D8</color>
+    <color name="own_subgroup_bg">#3D9FB2D8</color>
     <color name="text_primary">#FFE9E6DF</color>
     <color name="text_dim">#FF8B9099</color>
 </resources>

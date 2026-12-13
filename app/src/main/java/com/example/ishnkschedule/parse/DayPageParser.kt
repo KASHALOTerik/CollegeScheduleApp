@@ -9,15 +9,15 @@ import org.jsoup.select.Elements
 /**
  * Разбирает HTML-страницу расписания ishnk.ru в список пар.
  *
- * Правила (выверены наsamples 2026-12-08/09/10):
+ * Правила (выверены на samples 2026-12-08/09/10/14):
  * - Берём ТОЛЬКО секцию после header3 «Расписание занятий группы…»,
  *   до следующего header3 («Расписание экзаменов», «График учебного процесса…» и т.п.).
  * - Карточки пар: div.card.myCard с card-header, содержащим
- *   <span class="h3">I|II|III|IV|V</span> пара. Экзаменационные карточки
+ *   <span class="h3">I|II|…|VI</span> пара. Экзаменационные карточки
  *   (card-header text-center … без «N пара») отсеиваются автоматически.
  * - Время: span.pl-2.h4 вида 08<sup>30</sup> - 09<sup>50</sup>.
  * - Перемена: span.pl-1 внутри card-header той же карточки пары вида
- *   «перемена 10 мин» (бывают 10|15|30). Относится К ЭТОЙ паре — это пауза,
+ *   «перемена N мин» (любая длительность). Относится К ЭТОЙ паре — это пауза,
  *   следующая сразу за её окончанием. ВАЖНО: span.pl-1 есть у ВСЕХ карточек,
  *   включая последнюю пару дня (проверено на 12.07/12.08–12.13) — лишняя плашка
  *   после конца дня отрезается в UI по позиции, а не парсером. Берём строго из
@@ -26,15 +26,18 @@ import org.jsoup.select.Elements
  * - Подгруппы: div.card-body > div.d-flex.flex-column[.subGroup1|subGroup2];
  *   обёртка БЕЗ класса subGroupN = общая пара (page_2026-12-10, среда/четверг —
  *   общий день без подгрупп).
- * - Предмет: div.px-3.py-1.h5 → <b> (desktop) либо title= у d-md-none дива.
+ * - Предмет: div.px-3.py-1.h5 → <b> (короткое название) + <small> (полное),
+ *   либо мобильный div[title] (title — полное, текст — короткое).
  *   Пустые слоты вида «~..............» / «..........» отбрасываются.
  * - Преподаватель (три фолбэка, см. extractTeacher): desktop .changesPair →
  *   desktop без changesPair → мобильный span.Staff[title].
- * - Аудитория: span со словами «ауд.XXX».
+ * - Аудитория: span со словами «ауд.XXX» (пробелы внутри сохраняются).
  */
 object DayPageParser {
 
-    private val ROMAN = mapOf("I" to 1, "II" to 2, "III" to 3, "IV" to 4, "V" to 5)
+    private val ROMAN = mapOf(
+        "I" to 1, "II" to 2, "III" to 3, "IV" to 4, "V" to 5, "VI" to 6
+    )
 
     /** Пустой слот: точки/тильда без букв. */
     private fun isPlaceholder(s: String): Boolean =
@@ -104,22 +107,18 @@ object DayPageParser {
             (tm.groupValues[4].ifEmpty { "0" }).padStart(2, '0').take(2).toInt()
 
         // Перемена ПОСЛЕ этой пары: span.pl-1 «перемена N мин» в card-header.
-        // Scoped строго по заголовку карточки пары (td.pl-1 есть и в других
-        // таблицах страницы, но parsePairCard вызывается только для карточек
-        // пар с «N пара»). Текст обязан быть «перемена N мин», длительность —
-        // только одна из 10|15|30, иначе null. span.pl-1 присутствует у всех
-        // карточек (в т.ч. последней пары дня) — лишняя плашка после конца дня
-        // отрезается в UI по позиции (MainActivity.renderLessons).
+        // Длительность принимаем любую (раньше терялись 20/25/40 минут).
         val breakAfterMin = header.selectFirst("span.pl-1")
             ?.text()?.trim()
             ?.let { t -> Regex("перемена\\s+(\\d+)\\s*мин").find(t)?.groupValues?.get(1) }
             ?.toIntOrNull()
-            ?.takeIf { it == 10 || it == 15 || it == 30 }
+            ?.takeIf { it in 1..240 }
 
         // Обёртки подгрупп в card-body
         val body = card.selectFirst("div.card-body") ?: return null
         val subgroups = mutableListOf<com.example.ishnkschedule.model.SubgroupLesson>()
         var lessonSubject: String? = null
+        var lessonSubjectFull: String? = null
 
         for (wrap in body.select("> div.d-flex.flex-column")) {
             val classes = wrap.className()
@@ -133,13 +132,22 @@ object DayPageParser {
             // ВАЖНО: не «div.px-3» — это захватит служебную строку
             // d-flex ... font-italic px-3 pt-1 (преп/ауд), она идёт первой.
             val subjectRow = wrap.selectFirst("div.px-3.py-1.h5") ?: continue
-            var subject = subjectRow.selectFirst("b")?.text()?.trim() ?: ""
+
+            // Короткое название: <b> на десктопе, иначе текст мобильного div.
+            val bold = subjectRow.selectFirst("b")
+            val mobile = subjectRow.selectFirst("div.d-md-none[title]")
+                ?: subjectRow.selectFirst("[title]")
+            var subject = bold?.text()?.trim().orEmpty()
             if (subject.isEmpty()) {
-                subject = subjectRow.selectFirst("[title]")?.attr("title")?.trim() ?: ""
+                subject = mobile?.ownText()?.trim().orEmpty()
             }
-            // Тема занятия (small), если есть и не «точки»
-            val topicSmall = subjectRow.selectFirst("small")?.text()?.trim().orEmpty()
-            if (isPlaceholder(topicSmall)) { /* тема пуста */ }
+            if (subject.isEmpty()) {
+                subject = subjectRow.text().trim()
+            }
+
+            // Полное название: <small> («Русский язык») или title мобильного div.
+            val full = subjectRow.selectFirst("small")?.text()?.trim().orEmpty()
+                .ifEmpty { mobile?.attr("title")?.trim().orEmpty() }
 
             if (isPlaceholder(subject) && sgNum == 0) continue // пустая карточка целиком
             if (sgNum > 0 && isPlaceholder(subject)) continue  // пустой слот подгруппы
@@ -148,6 +156,7 @@ object DayPageParser {
             val room = extractRoom(wrap)
 
             if (lessonSubject == null) lessonSubject = subject
+            if (lessonSubjectFull == null && !isPlaceholder(full)) lessonSubjectFull = full
 
             subgroups.add(
                 com.example.ishnkschedule.model.SubgroupLesson(
@@ -162,11 +171,13 @@ object DayPageParser {
 
         if (lessonSubject == null && subgroups.isEmpty()) return null // пустая карточка пары
 
+        val shortSubject = lessonSubject ?: ""
         return Lesson(
             pairNumber = pairNumber,
             startTimeMin = startMin,
             endTimeMin = endMin,
-            subject = lessonSubject ?: "",
+            subject = shortSubject,
+            subjectFull = lessonSubjectFull ?: shortSubject,
             subgroups = subgroups,
             breakAfterMin = breakAfterMin
         )
@@ -203,12 +214,15 @@ object DayPageParser {
 
     private fun normalizeWhitespace(s: String): String = s.replace(Regex("\\s+"), " ").trim()
 
-    /** Аудитория из span «ауд.XXX». */
+    /** Аудитория из span «ауд.XXX»; внутренние пробелы сохраняем («мал зал»). */
     private fun extractRoom(wrap: Element): String {
         for (span in wrap.select("span")) {
             val t = span.text().trim()
             if (t.startsWith("ауд.")) {
-                return t.removePrefix("ауд.").replace(Regex("\\s+"), "").uppercase()
+                return t.removePrefix("ауд.")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                    .uppercase()
             }
         }
         return ""
