@@ -30,6 +30,9 @@ object WidgetRefresher {
     private const val TAG = "WidgetRefresher"
     private const val DAY_START_MIN = 5 * 60
 
+    /** Сколько дней вперёд искать учебный день при клике на виджет (включая стартовый). */
+    private const val SCHOOL_DAY_SEARCH_DAYS = 14
+
     /** Перерисовать все установленные экземпляры виджета. */
     fun refreshAll(context: Context) {
         try {
@@ -203,13 +206,30 @@ object WidgetRefresher {
 
     private fun setOpenIntent(context: Context, views: RemoteViews, dateIso: String) {
         val open = Intent(context, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_DATE_ISO, dateIso)
+            putExtra(MainActivity.EXTRA_DATE_ISO, resolveSchoolDay(context, dateIso))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         views.setOnClickPendingIntent(
             R.id.widget_root,
             PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
+    /**
+     * Ближайший учебный день, начиная с [startIso]: первый день в кэше, где есть пара,
+     * полезная пользователю (сегодняшние занятия кончились или выходной → открываем
+     * ближайший учебный день вместо пустого). Если ничего не найдено — возвращаем
+     * стартовый день.
+     */
+    private fun resolveSchoolDay(context: Context, startIso: String): String {
+        val ownSubgroup = AppPrefs.ownSubgroup(context)
+        var day = startIso
+        repeat(SCHOOL_DAY_SEARCH_DAYS) {
+            val lessons = ScheduleCache.load(context, day)
+            if (lessons != null && lessons.any { it.isRelevant(ownSubgroup) }) return day
+            day = ScheduleCache.plusOneDay(day)
+        }
+        return startIso
     }
 
     /** «Предмет — подгр. N» (или просто предмет для общей пары). */

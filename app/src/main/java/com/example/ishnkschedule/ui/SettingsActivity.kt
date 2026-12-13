@@ -2,6 +2,7 @@ package com.example.ishnkschedule.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioGroup
@@ -14,6 +15,7 @@ import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.alarm.ExactAlarmPermission
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.widget.WidgetRefresher
+import kotlin.math.abs
 
 /**
  * Настройки: сегмент группы в URL сайта, номер «своей» подгруппы,
@@ -22,6 +24,10 @@ import com.example.ishnkschedule.widget.WidgetRefresher
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var exactAlarmStatus: TextView
+
+    /** Точка начала горизонтального жеста (для свайпа вправо). */
+    private var swipeStartX = 0f
+    private var swipeStartY = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,6 +92,34 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         updateExactAlarmStatus()
     }
+
+    /**
+     * Свайп вправо закрывает экран настроек.
+     *
+     * Жест обрабатывается на уровне Activity, а не внутри ScrollView:
+     * прокрутка по вертикали работает как обычно, горизонтальный свайп
+     * почти без движения вверх/вниз закрывает экран. Срабатывает только
+     * на ACTION_UP — клик по элементам и обычный вертикальный скролл не ломаются.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeStartX = ev.rawX
+                swipeStartY = ev.rawY
+            }
+            MotionEvent.ACTION_UP -> {
+                val dx = ev.rawX - swipeStartX
+                val dy = abs(ev.rawY - swipeStartY)
+                if (dx > dp(96f) && dy < dx / 2) {
+                    finish()
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun dp(px: Float): Float = px * resources.displayMetrics.density
 
     private fun updateExactAlarmStatus() {
         val granted = ExactAlarmPermission.isGranted(this)

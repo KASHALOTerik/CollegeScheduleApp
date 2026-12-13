@@ -171,8 +171,13 @@ class DayPageFragment : Fragment() {
             val url = ScheduleFetcher.buildUrl(segment, dateIso)
             val html = ScheduleFetcher.fetchHtml(url) ?: return null
             val lessons = DayPageParser.parse(html)
-            ScheduleCache.save(appCtx, dateIso, lessons)
-            return lessons
+            // Парсер дату дня не знает — проставляем её сами. Без этого затемнение
+            // прошлых дней срабатывало только для загрузок из кэша (save кладёт
+            // дату в хранилище, но объект, вернувшийся в UI, оставался с date=0).
+            val dayYmd = dateIso.replace("-", "").toInt()
+            val stamped = lessons.map { it.copy(date = dayYmd) }
+            ScheduleCache.save(appCtx, dateIso, stamped)
+            return stamped
         }
     }
 

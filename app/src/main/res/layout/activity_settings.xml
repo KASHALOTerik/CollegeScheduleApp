@@ -3,8 +3,11 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg">
+    android:background="@color/bg"
+    android:fillViewport="true">
 
+    <!-- Весовые спейсеры между секциями: на высоких экранах содержимое
+         растягивается вниз, вместо пустых нижних четверти экрана. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -31,6 +34,11 @@
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_dim"
             android:textSize="16sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/own_subgroup_label"
@@ -67,6 +75,11 @@
                 android:textSize="15sp" />
         </RadioGroup>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
         <TextView
             android:id="@+id/refresh_note"
             android:layout_width="match_parent"
@@ -101,6 +114,11 @@
             android:layout_marginTop="4dp"
             android:text="@string/settings_exact_alarm_button"
             android:textColor="@color/accent" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/btn_save"

@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textColor="@color/text_primary"
-        android:textSize="24sp"
+        android:textSize="34sp"
         android:textStyle="bold" />
 
     <TextView
@@ -26,7 +26,7 @@
         android:maxLines="2"
         android:layout_marginTop="3dp"
         android:textColor="@color/text_primary"
-        android:textSize="12sp" />
+        android:textSize="18sp" />
 
     <!-- Аудитория и преподаватель следующей пары. -->
     <TextView
@@ -37,7 +37,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/text_dim"
-        android:textSize="11sp" />
+        android:textSize="16sp" />
 
     <!-- Обратный отсчёт + подпись состояния. -->
     <LinearLayout
@@ -52,7 +52,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/accent"
-            android:textSize="18sp" />
+            android:textSize="26sp" />
 
         <TextView
             android:id="@+id/widget_state"
@@ -61,7 +61,7 @@
             android:layout_marginStart="6dp"
             android:maxLines="2"
             android:textColor="@color/text_dim"
-            android:textSize="10sp" />
+            android:textSize="15sp" />
     </LinearLayout>
 
     <!-- Первая пара завтра. -->
@@ -73,5 +73,5 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/text_dim"
-        android:textSize="11sp" />
+        android:textSize="16sp" />
 </LinearLayout>
