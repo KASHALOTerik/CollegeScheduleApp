@@ -7,7 +7,6 @@
     <string name="load_error">Не удалось загрузить расписание.\nПроверьте интернет и попробуйте ещё раз.</string>
     <string name="empty_day">На этот день занятий не запланировано</string>
     <string name="break_plate">Перемена · %d мин</string>
-    <string name="pair_label">%1$s пара · %2$d</string>
     <string name="status_current">Идёт сейчас</string>
     <string name="subgroup_common">Все вместе</string>
     <string name="subgroup_label">Подгр. %1$d</string>
@@ -27,6 +26,10 @@
     <string name="widget_state_night">обновление с 5:00</string>
     <string name="widget_no_lessons_short">Занятий нет</string>
     <string name="widget_subject_subgroup">%1$s — подгр. %2$d</string>
+    <string name="widget_current_pair">%1$s · %2$s</string>
+    <string name="widget_caption_next">Ближайшая следующая пара</string>
+    <string name="w_countdown_hm">Через %1$d ч %2$d мин</string>
+    <string name="w_countdown_m">Через %d мин</string>
     <string name="notify_next_title">%1$s пара скоро начнётся (%2$s)</string>
     <string name="notify_next_body">%1$s, ауд. %2$s</string>
 
@@ -39,6 +42,47 @@
     <string name="settings_theme_label">Тема оформления</string>
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
+
+    <!-- Карточки пар -->
+    <string name="settings_cards_title">Карточки пар</string>
+    <string name="card_time_label">Время начала и конца</string>
+    <string name="card_pair_no_label">Номер пары</string>
+    <string name="card_room_label">Аудитория</string>
+    <string name="card_teacher_label">Преподаватель</string>
+    <string name="card_breaks_label">Перемены</string>
+
+    <!-- Форматы -->
+    <string name="settings_formats_title">Форматы</string>
+    <string name="name_format_label">Имя преподавателя</string>
+    <string name="name_format_initials">Иванов И.И.</string>
+    <string name="name_format_full">Иванов Иван Иванович</string>
+    <string name="name_format_initial_first">И. Иван Иванович</string>
+    <string name="pair_format_label">Номер пары</string>
+    <string name="pair_format_roman">Римская (II)</string>
+    <string name="pair_format_arabic">Арабская (2)</string>
+    <string name="pair_format_both">Оба вида (1/II)</string>
+
+    <!-- Заголовок даты -->
+    <string name="settings_date_title">Заголовок даты</string>
+    <string name="dh_year_label">Год</string>
+    <string name="dh_weekday_label">День недели</string>
+    <string name="dh_date_label">Дата</string>
+    <string name="dh_month_label">Месяц</string>
+    <string name="dh_today_label">«Сегодня» / «Завтра»</string>
+
+    <!-- Виджет -->
+    <string name="settings_widget_title">Виджет</string>
+    <string name="w_countdown_label">До начала пары показывать</string>
+    <string name="w_mode_countdown">Обратный отсчёт</string>
+    <string name="w_mode_clock">Обычные часы</string>
+    <string name="w_next_info_label">Следующая пара: подгруппа и аудитория</string>
+    <string name="w_next_teacher_label">Следующая пара: преподаватель</string>
+    <string name="w_current_subject_label">Текущая пара: предмет и номер</string>
+
+    <!-- Карточки -->
+    <string name="pair_label_number">%1$s пара</string>
+    <string name="pair_label_both_kind">%1$d/%2$s пара</string>
+
     <string name="settings_refresh_note">Расписание обновляется с сайта не чаще раза в час — чтобы не создавать лишнюю нагрузку на сайт колледжа. Уже загруженные дни открываются мгновенно из памяти телефона.</string>
     <string name="settings_exact_alarm_label">Точные напоминания</string>
     <string name="settings_exact_alarm_button">Открыть разрешение</string>

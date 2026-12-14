@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Настройки: сегмент группы в URL и своя подгруппа. -->
+<!-- Настройки: тема, сегмент группы в URL сайта, своя подгруппа, карточки пар,
+     форматы имени/номера пары, заголовок даты, виджет, точные напоминания.
+     Всё сохраняется автоматически при выходе — кнопок «Сохранить»/«Назад» нет. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -14,6 +16,7 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <!-- === Тема === -->
         <TextView
             android:id="@+id/night_mode_label"
             android:layout_width="match_parent"
@@ -53,6 +56,7 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
+        <!-- === Сегмент группы === -->
         <TextView
             android:id="@+id/group_segment_label"
             android:layout_width="match_parent"
@@ -79,36 +83,35 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
+        <!-- === Своя подгруппа (в одну строку) === -->
         <TextView
             android:id="@+id/own_subgroup_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
             android:text="@string/own_subgroup_label"
             android:textColor="@color/text_dim"
             android:textSize="13sp" />
 
         <RadioGroup
             android:id="@+id/radio_own_subgroup"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:orientation="vertical">
+            android:orientation="horizontal">
 
             <RadioButton
                 android:id="@+id/rb_subgroup_1"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="4dp"
                 android:text="@string/subgroup_one"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp" />
 
             <RadioButton
                 android:id="@+id/rb_subgroup_2"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="4dp"
+                android:layout_marginStart="16dp"
                 android:text="@string/subgroup_two"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp" />
@@ -119,11 +122,290 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
+        <!-- === Карточки пар (переключатели, автосохранение) === -->
+        <TextView
+            android:id="@+id/cards_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_cards_title"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_card_time"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/card_time_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_card_pair_no"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/card_pair_no_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_card_room"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/card_room_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_card_teacher"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/card_teacher_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_card_breaks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/card_breaks_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- === Форматы === -->
+        <TextView
+            android:id="@+id/formats_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_formats_title"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/name_format_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/name_format_label"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/radio_name_format"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rb_name_initials"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/name_format_initials"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/rb_name_full"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/name_format_full"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/rb_name_initial_first"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/name_format_initial_first"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/pair_format_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/pair_format_label"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/radio_pair_format"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rb_pair_roman"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/pair_format_roman"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/rb_pair_arabic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/pair_format_arabic"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/rb_pair_both"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/pair_format_both"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+        </RadioGroup>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- === Заголовок даты === -->
+        <TextView
+            android:id="@+id/date_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_date_title"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_dh_year"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/dh_year_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_dh_weekday"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dh_weekday_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_dh_date"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dh_date_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_dh_month"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dh_month_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_dh_today"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dh_today_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- === Виджет === -->
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_widget_title"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/w_countdown_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/w_countdown_label"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/radio_w_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rb_w_countdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/w_mode_countdown"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/rb_w_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:text="@string/w_mode_clock"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+        </RadioGroup>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_w_next_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/w_next_info_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_w_next_teacher"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/w_next_teacher_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_w_current_subject"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/w_current_subject_label"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- === Точные напоминания === -->
         <TextView
             android:id="@+id/exact_alarm_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
             android:text="@string/settings_exact_alarm_label"
             android:textColor="@color/text_dim"
             android:textSize="13sp" />

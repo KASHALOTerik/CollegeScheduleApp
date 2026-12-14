@@ -18,6 +18,7 @@ import com.example.ishnkschedule.model.Lesson
 import com.example.ishnkschedule.model.LessonStatus
 import com.example.ishnkschedule.model.displaySubject
 import com.example.ishnkschedule.model.hasOwnSubgroup
+import com.example.ishnkschedule.model.formatTeacherName
 import com.example.ishnkschedule.model.minutesToHHmm
 import com.example.ishnkschedule.model.romanPairNumber
 import com.example.ishnkschedule.model.status
@@ -193,6 +194,14 @@ class DayPageFragment : Fragment() {
         val nowMin = ScheduleCache.currentMinuteOfDay()
         val ownSubgroup = AppPrefs.ownSubgroup(requireContext())
         val useFullSubject = AppPrefs.useFullSubject(requireContext())
+        // Настройки карточек: что показывать в строке пары и подгруппах.
+        val showTime = AppPrefs.cardTime(requireContext())
+        val showPairNo = AppPrefs.cardPairNo(requireContext())
+        val showRoom = AppPrefs.cardRoom(requireContext())
+        val showTeacher = AppPrefs.cardTeacher(requireContext())
+        val showBreaks = AppPrefs.cardBreaks(requireContext())
+        val nameFormat = AppPrefs.nameFormat(requireContext())
+        val pairFormat = AppPrefs.pairNumberFormat(requireContext())
 
         lessonList.removeAllViews()
         emptyView.visibility = if (lessons.isEmpty()) View.VISIBLE else View.GONE
@@ -211,14 +220,16 @@ class DayPageFragment : Fragment() {
 
         for ((index, lesson) in sorted.withIndex()) {
             val row = layoutInflater.inflate(R.layout.item_lesson, lessonList, false)
-            bindRow(row, lesson, ownSubgroup, useFullSubject, nowMin, todayYmd, index == nextPairIndex)
+            bindRow(row, lesson, ownSubgroup, useFullSubject, showTime, showPairNo,
+                showRoom, showTeacher, nameFormat, pairFormat, nowMin, todayYmd, index == nextPairIndex)
             lessonList.addView(row)
 
             // Перемена рисуется строго ПОСЛЕ пары, к которой привязан breakAfterMin.
             // Сайт отдаёт «перемена N мин» в карточке КАЖДОЙ пары, включая последнюю
             // за день — плашка после последней пары лишняя, поэтому режем по позиции.
+            // Если перемены выключены настройкой — не рисуем вообще ничего.
             val gapMin = lesson.breakAfterMin ?: 0
-            if (gapMin > 0 && index < sorted.lastIndex) {
+            if (showBreaks && gapMin > 0 && index < sorted.lastIndex) {
                 val plate = layoutInflater.inflate(R.layout.item_break, lessonList, false)
                 plate.findViewById<TextView>(R.id.break_text).text =
                     getString(R.string.break_plate, gapMin)
@@ -233,6 +244,12 @@ class DayPageFragment : Fragment() {
         lesson: Lesson,
         ownSubgroup: Int,
         useFullSubject: Boolean,
+        showTime: Boolean,
+        showPairNo: Boolean,
+        showRoom: Boolean,
+        showTeacher: Boolean,
+        nameFormat: Int,
+        pairFormat: Int,
         nowMin: Int,
         todayYmd: Int,
         isNextPair: Boolean
@@ -244,10 +261,18 @@ class DayPageFragment : Fragment() {
         val subGroupContainer = row.findViewById<LinearLayout>(R.id.lesson_subgroups)
         val statusView = row.findViewById<TextView>(R.id.lesson_status)
 
-        // Время пары с указанием конца: «08:30 – 09:50».
+        // Время пары с указанием конца: «08:30 – 09:50». Полностью скрыто при отключении.
         timeView.text = "${minutesToHHmm(lesson.startTimeMin)} – ${minutesToHHmm(lesson.endTimeMin)}"
-        // Номер пары: римскими и обычными цифрами — «II пара · 2».
-        pairView.text = getString(R.string.pair_label, romanPairNumber(lesson.pairNumber), lesson.pairNumber)
+        timeView.visibility = if (showTime) View.VISIBLE else View.GONE
+
+        // Номер пары по выбранному формату; «II пара · 2» остаётся только для формата 0.
+        pairView.text = when (pairFormat) {
+            1 -> getString(R.string.pair_label_number, lesson.pairNumber.toString())
+            2 -> getString(R.string.pair_label_both_kind, lesson.pairNumber, romanPairNumber(lesson.pairNumber))
+            else -> getString(R.string.pair_label_number, romanPairNumber(lesson.pairNumber))
+        }
+        pairView.visibility = if (showPairNo) View.VISIBLE else View.GONE
+
         subjectView.text = lesson.displaySubject(useFullSubject)
         topicView.text = lesson.topic
         topicView.visibility = if (lesson.topic.isBlank()) View.GONE else View.VISIBLE
@@ -298,8 +323,10 @@ class DayPageFragment : Fragment() {
             sgText.text = buildList {
                 add(if (sg.common) getString(R.string.subgroup_common)
                 else getString(R.string.subgroup_label, sg.number))
-                if (sg.teacher.isNotBlank()) add(sg.teacher)
-                if (sg.room.isNotBlank()) add(getString(R.string.room_label, sg.room))
+                if (showTeacher && sg.teacher.isNotBlank())
+                    add(formatTeacherName(sg.teacher, nameFormat))
+                if (showRoom && sg.room.isNotBlank())
+                    add(getString(R.string.room_label, sg.room))
             }.joinToString(" · ")
 
             sgText.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_dim))

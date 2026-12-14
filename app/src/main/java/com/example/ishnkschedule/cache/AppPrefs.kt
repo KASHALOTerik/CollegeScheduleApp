@@ -24,6 +24,41 @@ object AppPrefs {
     /** Тема оформления: MODE_NIGHT_YES / MODE_NIGHT_NO (AppCompatDelegate). */
     const val KEY_NIGHT_MODE = "night_mode"
 
+    // --- Карточки пар (настройки карточек) ---
+    /** Показывать время начала/конца пары. */
+    const val KEY_CARD_TIME = "card_time"
+    /** Показывать номер пары в названии («Номер 1 ·»). */
+    const val KEY_CARD_PAIR_NO = "card_pair_no"
+    /** Показывать аудиторию. */
+    const val KEY_CARD_ROOM = "card_room"
+    /** Показывать ФИО преподавателя (в подгруппах/паре). */
+    const val KEY_CARD_TEACHER = "card_teacher"
+    /** Показывать перепаузы/перемены. */
+    const val KEY_CARD_BREAKS = "card_breaks"
+
+    // --- Заголовок даты ---
+    const val KEY_DH_YEAR = "dh_year"
+    const val KEY_DH_WEEKDAY = "dh_weekday"
+    const val KEY_DH_DATE = "dh_date"
+    const val KEY_DH_MONTH = "dh_month"
+    const val KEY_DH_TODAY = "dh_today"
+
+    // --- Формат имени преподавателя: 0=Иванов И.И., 1=полное ФИО, 2=И. Иван Иванович ---
+    const val KEY_NAME_FORMAT = "name_format"
+
+    // --- Отображение номера пары: 0=римский, 1=арабский, 2=оба — «1/I» ---
+    const val KEY_PAIR_NUMBER_FORMAT = "pair_number_format"
+
+    // --- Виджет ---
+    /** true = обратный отсчёт до звонка; false = обычные часы. */
+    const val KEY_W_COUNTDOWN = "w_countdown"
+    /** Следующая пара: подгруппа + аудитория (строка деталей). */
+    const val KEY_W_NEXT_INFO = "w_next_info"
+    /** Следующая пара: ФИО преподавателя (отдельная строка). */
+    const val KEY_W_NEXT_TEACHER = "w_next_teacher"
+    /** Текущая пара: предмет + номер. */
+    const val KEY_W_CURRENT_SUBJECT = "w_current_subject"
+
     /** Значение по умолчанию: напоминание за 5 минут до пары. */
     const val DEFAULT_REMINDER_LEAD_MIN = 5
 
@@ -95,5 +130,136 @@ object AppPrefs {
     /** Сохранить тему оформления ([AppCompatDelegate.MODE_NIGHT_YES] / MODE_NIGHT_NO). */
     fun setNightMode(context: Context, mode: Int) {
         prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply()
+    }
+
+    // --- Карточки пар (все по умолчанию включены) ---
+
+    /** Показывать время начала/конца пары в карточке. */
+    fun cardTime(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CARD_TIME, true)
+
+    fun setCardTime(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CARD_TIME, value).apply()
+    }
+
+    /** Показывать номер пары в карточке. */
+    fun cardPairNo(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CARD_PAIR_NO, true)
+
+    fun setCardPairNo(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CARD_PAIR_NO, value).apply()
+    }
+
+    /** Показывать аудиторию в карточке. */
+    fun cardRoom(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CARD_ROOM, true)
+
+    fun setCardRoom(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CARD_ROOM, value).apply()
+    }
+
+    /** Показывать ФИО преподавателя в карточке. */
+    fun cardTeacher(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CARD_TEACHER, true)
+
+    fun setCardTeacher(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CARD_TEACHER, value).apply()
+    }
+
+    /** Показывать перепаузы в карточке. */
+    fun cardBreaks(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CARD_BREAKS, true)
+
+    fun setCardBreaks(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CARD_BREAKS, value).apply()
+    }
+
+    // --- Заголовок даты (все по умолчанию включены; без слова «Сегодня» и т.п.) ---
+
+    fun dhYear(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DH_YEAR, true)
+
+    fun setDhYear(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DH_YEAR, value).apply()
+    }
+
+    fun dhWeekday(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DH_WEEKDAY, true)
+
+    fun setDhWeekday(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DH_WEEKDAY, value).apply()
+    }
+
+    fun dhDate(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DH_DATE, true)
+
+    fun setDhDate(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DH_DATE, value).apply()
+    }
+
+    fun dhMonth(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DH_MONTH, true)
+
+    fun setDhMonth(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DH_MONTH, value).apply()
+    }
+
+    fun dhToday(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DH_TODAY, true)
+
+    fun setDhToday(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DH_TODAY, value).apply()
+    }
+
+    // --- Форматы имени и номера пары ---
+
+    /** Формат имени преподавателя: 0/1/2 (см. KEY_NAME_FORMAT). */
+    fun nameFormat(context: Context): Int =
+        prefs(context).getInt(KEY_NAME_FORMAT, 0)
+
+    fun setNameFormat(context: Context, value: Int) {
+        prefs(context).edit().putInt(KEY_NAME_FORMAT, value.coerceIn(0, 2)).apply()
+    }
+
+    /** Формат отображения номера пары: 0/1/2 (см. KEY_PAIR_NUMBER_FORMAT). */
+    fun pairNumberFormat(context: Context): Int =
+        prefs(context).getInt(KEY_PAIR_NUMBER_FORMAT, 0)
+
+    fun setPairNumberFormat(context: Context, value: Int) {
+        prefs(context).edit().putInt(KEY_PAIR_NUMBER_FORMAT, value.coerceIn(0, 2)).apply()
+    }
+
+    // --- Виджет ---
+
+    /** Показывать обратный отсчёт до звонка (по умолчанию да; иначе — обычные часы). */
+    fun wCountdown(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_COUNTDOWN, true)
+
+    fun setWCountdown(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_W_COUNTDOWN, value).apply()
+    }
+
+    /** Следующая пара — подгруппа и аудитория. */
+    fun wNextInfo(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_NEXT_INFO, true)
+
+    fun setWNextInfo(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_W_NEXT_INFO, value).apply()
+    }
+
+    /** Следующая пара — ФИО преподавателя отдельной строкой. */
+    fun wNextTeacher(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_NEXT_TEACHER, true)
+
+    fun setWNextTeacher(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_W_NEXT_TEACHER, value).apply()
+    }
+
+    /** Текущая пара — предмет и номер. */
+    fun wCurrentSubject(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_W_CURRENT_SUBJECT, true)
+
+    fun setWCurrentSubject(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_W_CURRENT_SUBJECT, value).apply()
     }
 }

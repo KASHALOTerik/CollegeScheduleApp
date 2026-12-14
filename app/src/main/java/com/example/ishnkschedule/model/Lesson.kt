@@ -60,3 +60,33 @@ fun romanPairNumber(n: Int): String = when (n) {
 
 /** Формат 08:30 из минут. */
 fun minutesToHHmm(mins: Int): String = "%02d:%02d".format(mins / 60, mins % 60)
+
+/** Разбить строку ФИО на слова (нbsp и лишние пробелы уже нормализованы). */
+private fun tokenizeName(raw: String): List<String> =
+    raw.split(Regex("\\s+")).filter { it.isNotBlank() }
+
+/**
+ * Отображение имени преподавателя по формату ([AppPrefs.KEY_NAME_FORMAT]):
+ * 0 — «Иванов И.И.» (фамилия + инициалы, по умолчанию);
+ * 1 — полное ФИО «Иванов Иван Иванович»;
+ * 2 — «И. Иван Иванович» (инициал первого слова, остальное целиком).
+ */
+fun formatTeacherName(raw: String, format: Int): String {
+    val parts = tokenizeName(raw)
+    if (parts.isEmpty()) return ""
+    return when (format) {
+        1 -> parts.joinToString(" ")
+        2 -> if (parts.size == 1) parts.first()
+             else "${parts.first().take(1)}. ${parts.drop(1).joinToString(" ")}"
+        else -> // 0 — фамилия + инициалы остальных слов
+            parts.first() + " " + parts.drop(1).joinToString(" ") { p -> "${p.take(1)}." }
+    }
+}
+
+/** Метка номера пары по формату ([AppPrefs.KEY_PAIR_NUMBER_FORMAT]):
+ * 0 — римская (I), 1 — арабская (1), 2 — оба «1/I». */
+fun pairNumberLabel(n: Int, format: Int): String = when (format) {
+    1 -> n.toString()
+    2 -> "$n/${romanPairNumber(n)}"
+    else -> romanPairNumber(n)
+}

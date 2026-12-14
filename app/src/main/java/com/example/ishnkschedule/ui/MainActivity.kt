@@ -16,6 +16,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.example.ishnkschedule.R
 import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.alarm.ExactAlarmPermission
+import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
 import com.example.ishnkschedule.widget.WidgetRefresher
 import com.example.ishnkschedule.widget.WidgetUpdateReceiver
@@ -209,9 +210,11 @@ class MainActivity : AppCompatActivity() {
             .filterIsInstance<DayPageFragment>()
             .firstOrNull { it.isResumed }
 
-    /** «Сегодня, 9 декабря 2026, среда» / «Завтра, …» / просто дата. */
+    /** «Сегодня, 9 декабря 2026, среда» / «Завтра, …» / просто дата.
+     *  Префиксы «сегодня/завтра» отключаются в настройках (dh_today). */
     private fun labelFor(dateIso: String): String {
         val pretty = prettyDate(dateIso)
+        if (!AppPrefs.dhToday(this)) return pretty
         return when (dateIso) {
             currentTodayIso -> getString(R.string.date_today, pretty)
             ScheduleCache.plusOneDay(currentTodayIso) -> getString(R.string.date_tomorrow, pretty)
@@ -219,11 +222,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** «9 декабря 2026, среда». */
+    /** «9 декабря 2026, среда» — части собираются по переключателям настройки. */
     private fun prettyDate(dateIso: String): String {
         val cal = ScheduleCache.parseDateIso(dateIso) ?: return dateIso
-        val fmt = SimpleDateFormat("d MMMM yyyy, EEEE", Locale("ru"))
-        return fmt.format(cal.time)
+        val locale = Locale("ru")
+        val parts = mutableListOf<String>()
+        if (AppPrefs.dhDate(this)) parts.add(SimpleDateFormat("d", locale).format(cal.time))
+        if (AppPrefs.dhMonth(this)) parts.add(SimpleDateFormat("MMMM", locale).format(cal.time))
+        if (AppPrefs.dhYear(this)) parts.add(cal.get(Calendar.YEAR).toString())
+        val date = parts.joinToString(" ")
+        val weekday =
+            if (AppPrefs.dhWeekday(this)) SimpleDateFormat("EEEE", locale).format(cal.time) else ""
+        val joined = listOf(date, weekday).filter { it.isNotBlank() }.joinToString(", ")
+        // Если все части отключены — показываем полный заголовок по умолчанию.
+        return if (joined.isBlank()) SimpleDateFormat("d MMMM yyyy, EEEE", locale).format(cal.time)
+        else joined
     }
 
     private fun delayToNextMinute(): Long {

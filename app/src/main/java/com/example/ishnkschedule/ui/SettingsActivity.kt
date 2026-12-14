@@ -1,5 +1,6 @@
 package com.example.ishnkschedule.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
@@ -9,6 +10,7 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.SwitchCompat
 import com.example.ishnkschedule.BuildConfig
 import com.example.ishnkschedule.R
 import com.example.ishnkschedule.alarm.AlarmScheduler
@@ -87,7 +89,92 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        // --- Переключатели карточек пар (по умолчанию все включены) ---
+        bindToggle(R.id.sw_card_time,
+            { AppPrefs.cardTime(this) }, { AppPrefs.setCardTime(this, it) })
+        bindToggle(R.id.sw_card_pair_no,
+            { AppPrefs.cardPairNo(this) }, { AppPrefs.setCardPairNo(this, it) })
+        bindToggle(R.id.sw_card_room,
+            { AppPrefs.cardRoom(this) }, { AppPrefs.setCardRoom(this, it) })
+        bindToggle(R.id.sw_card_teacher,
+            { AppPrefs.cardTeacher(this) }, { AppPrefs.setCardTeacher(this, it) })
+        bindToggle(R.id.sw_card_breaks,
+            { AppPrefs.cardBreaks(this) }, { AppPrefs.setCardBreaks(this, it) })
+
+        // --- Формат имени преподавателя: Иванов И.И. / полное ФИО / И. Иван Иванович ---
+        val radioNameFormat = findViewById<RadioGroup>(R.id.radio_name_format)
+        when (AppPrefs.nameFormat(this)) {
+            1 -> radioNameFormat.check(R.id.rb_name_full)
+            2 -> radioNameFormat.check(R.id.rb_name_initial_first)
+            else -> radioNameFormat.check(R.id.rb_name_initials)
+        }
+        radioNameFormat.setOnCheckedChangeListener { _, checkedId ->
+            val value = when (checkedId) {
+                R.id.rb_name_full -> 1
+                R.id.rb_name_initial_first -> 2
+                else -> 0
+            }
+            AppPrefs.setNameFormat(this, value)
+            settingsChanged = true
+            WidgetRefresher.refreshAll(applicationContext)
+        }
+
+        // --- Формат номера пары: римский / арабский / оба («1/I») ---
+        val radioPairFormat = findViewById<RadioGroup>(R.id.radio_pair_format)
+        when (AppPrefs.pairNumberFormat(this)) {
+            1 -> radioPairFormat.check(R.id.rb_pair_arabic)
+            2 -> radioPairFormat.check(R.id.rb_pair_both)
+            else -> radioPairFormat.check(R.id.rb_pair_roman)
+        }
+        radioPairFormat.setOnCheckedChangeListener { _, checkedId ->
+            val value = when (checkedId) {
+                R.id.rb_pair_arabic -> 1
+                R.id.rb_pair_both -> 2
+                else -> 0
+            }
+            AppPrefs.setPairNumberFormat(this, value)
+            settingsChanged = true
+            WidgetRefresher.refreshAll(applicationContext)
+        }
+
+        // --- Заголовок даты (год, день недели, число, месяц, «сегодня/завтра») ---
+        bindToggle(R.id.sw_dh_year, { AppPrefs.dhYear(this) }, { AppPrefs.setDhYear(this, it) })
+        bindToggle(R.id.sw_dh_weekday, { AppPrefs.dhWeekday(this) }, { AppPrefs.setDhWeekday(this, it) })
+        bindToggle(R.id.sw_dh_date, { AppPrefs.dhDate(this) }, { AppPrefs.setDhDate(this, it) })
+        bindToggle(R.id.sw_dh_month, { AppPrefs.dhMonth(this) }, { AppPrefs.setDhMonth(this, it) })
+        bindToggle(R.id.sw_dh_today, { AppPrefs.dhToday(this) }, { AppPrefs.setDhToday(this, it) })
+
+        // --- Виджет: режим времени и содержимое ---
+        val radioWMode = findViewById<RadioGroup>(R.id.radio_w_mode)
+        radioWMode.check(if (AppPrefs.wCountdown(this)) R.id.rb_w_countdown else R.id.rb_w_clock)
+        radioWMode.setOnCheckedChangeListener { _, checkedId ->
+            AppPrefs.setWCountdown(this, checkedId == R.id.rb_w_countdown)
+            settingsChanged = true
+            WidgetRefresher.refreshAll(applicationContext)
+        }
+        bindToggle(R.id.sw_w_next_info,
+            { AppPrefs.wNextInfo(this) }, { AppPrefs.setWNextInfo(this, it) })
+        bindToggle(R.id.sw_w_next_teacher,
+            { AppPrefs.wNextTeacher(this) }, { AppPrefs.setWNextTeacher(this, it) })
+        bindToggle(R.id.sw_w_current_subject,
+            { AppPrefs.wCurrentSubject(this) }, { AppPrefs.setWCurrentSubject(this, it) })
+
         btnExactAlarm.setOnClickListener { ExactAlarmPermission.openSettings(this) }
+    }
+
+    /**
+     * Привязать переключатель к паре геттер/сеттер AppPrefs: показать текущее
+     * значение и при изменении записать его. Все изменения помечаются как
+     * settingsChanged (результат при выходе), виджеты обновляются сразу.
+     */
+    private fun bindToggle(id: Int, get: () -> Boolean, set: (Boolean) -> Unit) {
+        val sw = findViewById<SwitchCompat>(id)
+        sw.isChecked = get()
+        sw.setOnCheckedChangeListener { _, checked ->
+            set(checked)
+            settingsChanged = true
+            WidgetRefresher.refreshAll(applicationContext)
+        }
     }
 
     override fun onResume() {
