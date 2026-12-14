@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Виджет домашний экран: время и предмет следующей пары, обратный отсчёт,
-     строка «завтра». Отрисовку делает WidgetRefresher (только из кэша). -->
+<!-- Виджет в светлом варианте. Все цвета — literal hex, чтобы лаунчер отрисовал
+     карточку одинаково независимо от системной темы и своей палитры.
+     Отрисовку делает WidgetRefresher (только из кэша). Выбор светлой/тёмной
+     раскладки — по сохранённому режиму темы в buildViews. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_card_light"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -14,7 +16,7 @@
         android:id="@+id/widget_time"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/text_primary"
+        android:textColor="#FF1F2226"
         android:textSize="34sp"
         android:textStyle="bold" />
 
@@ -25,7 +27,7 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:layout_marginTop="3dp"
-        android:textColor="@color/text_primary"
+        android:textColor="#FF1F2226"
         android:textSize="18sp" />
 
     <!-- Аудитория и преподаватель следующей пары. -->
@@ -36,7 +38,7 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/text_dim"
+        android:textColor="#FF6B7078"
         android:textSize="16sp" />
 
     <!-- Обратный отсчёт + подпись состояния. -->
@@ -51,7 +53,7 @@
             android:id="@+id/widget_countdown"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/accent"
+            android:textColor="#FF4A6DA8"
             android:textSize="26sp" />
 
         <TextView
@@ -60,7 +62,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:maxLines="2"
-            android:textColor="@color/text_dim"
+            android:textColor="#FF6B7078"
             android:textSize="15sp" />
     </LinearLayout>
 
@@ -72,6 +74,6 @@
         android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/text_dim"
+        android:textColor="#FF6B7078"
         android:textSize="16sp" />
 </LinearLayout>

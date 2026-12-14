@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Виджет в тёмном варианте. Все цвета — literal hex, чтобы лаунчер отрисовал
+     карточку одинаково независимо от системной темы и своей палитры.
+     Отрисовку делает WidgetRefresher (только из кэша). Выбор светлой/тёмной
+     раскладки — по сохранённому режиму темы в buildViews. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_card_dark"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Время и предмет следующей/текущей пары. -->
+    <TextView
+        android:id="@+id/widget_time"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#FFE9E6DF"
+        android:textSize="34sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_subject"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:layout_marginTop="3dp"
+        android:textColor="#FFE9E6DF"
+        android:textSize="18sp" />
+
+    <!-- Аудитория и преподаватель следующей пары. -->
+    <TextView
+        android:id="@+id/widget_details"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FF8B9099"
+        android:textSize="16sp" />
+
+    <!-- Обратный отсчёт + подпись состояния. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FF9FB2D8"
+            android:textSize="26sp" />
+
+        <TextView
+            android:id="@+id/widget_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:maxLines="2"
+            android:textColor="#FF8B9099"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- Первая пара завтра. -->
+    <TextView
+        android:id="@+id/widget_tomorrow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FF8B9099"
+        android:textSize="16sp" />
+</LinearLayout>

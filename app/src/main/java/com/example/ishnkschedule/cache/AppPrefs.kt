@@ -1,6 +1,7 @@
 package com.example.ishnkschedule.cache
 
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
 import com.example.ishnkschedule.model.StudyGroup
 
 /**
@@ -19,6 +20,9 @@ object AppPrefs {
     const val KEY_USE_FULL_SUBJECT = "use_full_subject"
     const val KEY_EXACT_ALARM_ASKED = "exact_alarm_asked"
     const val KEY_ALARMS_DATE = "alarms_date"
+
+    /** Тема оформления: MODE_NIGHT_YES / MODE_NIGHT_NO (AppCompatDelegate). */
+    const val KEY_NIGHT_MODE = "night_mode"
 
     /** Значение по умолчанию: напоминание за 5 минут до пары. */
     const val DEFAULT_REMINDER_LEAD_MIN = 5
@@ -79,5 +83,17 @@ object AppPrefs {
 
     fun setExactAlarmAsked(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_EXACT_ALARM_ASKED, value).apply()
+    }
+
+    /**
+     * Текущая тема оформления. По умолчанию — тёмная (MODE_NIGHT_YES),
+     * независимо от системной настройки ночного режима.
+     */
+    fun getNightMode(context: Context): Int =
+        prefs(context).getInt(KEY_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_YES)
+
+    /** Сохранить тему оформления ([AppCompatDelegate.MODE_NIGHT_YES] / MODE_NIGHT_NO). */
+    fun setNightMode(context: Context, mode: Int) {
+        prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply()
     }
 }

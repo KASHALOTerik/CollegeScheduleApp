@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Периодическое обновление делаем сами через AlarmManager, поэтому системный
-     таймер отключаем (updatePeriodMillis=0): на некоторых оболочках он троттлит тик. -->
+     таймер отключаем (updatePeriodMillis=0): на некоторых оболочках он троттлит тик.
+     Стартовая раскладка — тёмная, т.к. тема приложения по умолчанию чёрная;
+     WidgetRefresher при первом обновлении подставит светлую/тёмную по настройке. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_desc"
-    android:initialLayout="@layout/widget_view"
-    android:previewLayout="@layout/widget_view"
+    android:initialLayout="@layout/widget_view_dark"
+    android:previewLayout="@layout/widget_view_dark"
     android:minWidth="180dp"
     android:minHeight="120dp"
     android:minResizeWidth="140dp"

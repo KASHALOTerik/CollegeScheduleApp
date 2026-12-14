@@ -36,15 +36,13 @@
     <string name="own_subgroup_label">Своя подгруппа</string>
     <string name="subgroup_one">Подгруппа 1</string>
     <string name="subgroup_two">Подгруппа 2</string>
+    <string name="settings_theme_label">Тема оформления</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
     <string name="settings_refresh_note">Расписание обновляется с сайта не чаще раза в час — чтобы не создавать лишнюю нагрузку на сайт колледжа. Уже загруженные дни открываются мгновенно из памяти телефона.</string>
     <string name="settings_exact_alarm_label">Точные напоминания</string>
     <string name="settings_exact_alarm_button">Открыть разрешение</string>
     <string name="exact_alarm_granted">Точные напоминания разрешены.</string>
     <string name="exact_alarm_denied">Точные напоминания не разрешены. Система может сдвигать их по времени.</string>
-    <string name="error_group_segment">Введите сегмент группы</string>
-    <string name="settings_saved">Сохранено</string>
-    <string name="settings_no_changes">Изменений нет</string>
     <string name="version_format">Версия %1$s</string>
-    <string name="btn_save">Сохранить</string>
-    <string name="btn_back">Назад</string>
 </resources>

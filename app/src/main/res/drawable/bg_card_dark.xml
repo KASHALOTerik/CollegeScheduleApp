@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Фон карточки виджета в тёмной теме: цвет зашит literalом, поэтому лаунчер
+     отрисует его одинаково независимо от системной темы. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FF22242A" />
+    <corners android:radius="14dp" />
+</shape>

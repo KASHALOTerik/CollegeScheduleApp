@@ -5,9 +5,12 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
 import com.example.ishnkschedule.R
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
@@ -57,7 +60,14 @@ object WidgetRefresher {
 
     /** Собрать RemoteViews по текущему времени и кэшу (без привязки к экземпляру). */
     fun buildViews(context: Context): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_view)
+        // Светлая/тёмная раскладка выбирается по сохранённому режиму темы приложения.
+        // В каждой раскладке фон карточки зашит literalом — это единственный способ
+        // переопределить фон, который лаунчер перерисовывает сам: публичного API
+        // смены фона у RemoteViews нет (setViewBackground скрыт).
+        val isDark = AppPrefs.getNightMode(context) == AppCompatDelegate.MODE_NIGHT_YES
+        val views = RemoteViews(
+            context.packageName,
+            if (isDark) R.layout.widget_view_dark else R.layout.widget_view_light)
 
         val todayIso = ScheduleCache.todayIso()
         val tomorrowIso = ScheduleCache.plusOneDay(todayIso)
@@ -81,6 +91,7 @@ object WidgetRefresher {
             renderDay(context, views, todayIso, tomorrowIso, relevantToday, ownSubgroup,
                 useFullSubject, nowSecOfDay)
         }
+        applyThemeColors(context, views)
         return views
     }
 
@@ -275,4 +286,39 @@ object WidgetRefresher {
     /** Пара считается полезной для пользователя: непустая и (общая или своя подгруппа). */
     private fun Lesson.isRelevant(ownSubgroup: Int): Boolean =
         subject.isNotBlank() && subgroups.any { it.common || it.number == ownSubgroup }
+
+    /**
+     * Явно задаём цвета текста из палитры приложения. Лаунчер отрисовывает
+     * RemoteViews по СВОЕЙ теме/конфигурации и не знает про ночной режим приложения,
+     * поэтому ссылки на ресурсы в XML ненадёжны: при несовпадении тем получаем белый
+     * текст на светлом фоне. Программные значения доезжают до лаунчера числами и не
+     * пересчитываются по его конфигурации. themeContext ниже резолвит цвета уже под
+     * сохранённую тему приложения — детерминированно для любого лаунчера.
+     *
+     * Фон карточки задаётся не здесь: публичного API смены фона у RemoteViews нет,
+     * он зашит literalом в каждой из двух раскладок (buildViews выбирает нужную).
+     */
+    private fun applyThemeColors(context: Context, views: RemoteViews) {
+        val resCtx = themeContext(context)
+        fun color(id: Int) = ContextCompat.getColor(resCtx, id)
+        views.setTextColor(R.id.widget_time, color(R.color.text_primary))
+        views.setTextColor(R.id.widget_subject, color(R.color.text_primary))
+        views.setTextColor(R.id.widget_details, color(R.color.text_dim))
+        views.setTextColor(R.id.widget_state, color(R.color.text_dim))
+        views.setTextColor(R.id.widget_tomorrow, color(R.color.text_dim))
+        views.setTextColor(R.id.widget_countdown, color(R.color.accent))
+    }
+
+    /**
+     * Контекст с конфигурацией ресурсов под тему приложения (учёт values-night),
+     * независимый от того, какая тема стоит у лаунчера/системы.
+     */
+    private fun themeContext(context: Context): Context {
+        val override = Configuration(context.resources.configuration)
+        override.uiMode = if (AppPrefs.getNightMode(context) == AppCompatDelegate.MODE_NIGHT_YES)
+            Configuration.UI_MODE_NIGHT_YES
+        else
+            Configuration.UI_MODE_NIGHT_NO
+        return context.createConfigurationContext(override)
+    }
 }

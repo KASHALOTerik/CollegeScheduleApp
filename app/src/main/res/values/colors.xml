@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Светлая палитра (дневной вариант). Имена цветов совпадают с ночным
+     вариантом в values-night/colors.xml — тема переключается автоматически. -->
 <resources>
-    <color name="bg">#FF16171A</color>
-    <color name="card_bg">#FF22242A</color>
-    <color name="accent">#FF9FB2D8</color>
-    <color name="accent_border">#B39FB2D8</color>
-    <color name="own_subgroup_bg">#3D9FB2D8</color>
-    <color name="text_primary">#FFE9E6DF</color>
-    <color name="text_dim">#FF8B9099</color>
+    <color name="bg">#FFF5F5F5</color>
+    <color name="card_bg">#FFFFFFFF</color>
+    <color name="accent">#FF4A6DA8</color>
+    <color name="accent_border">#994A6DA8</color>
+    <color name="own_subgroup_bg">#3D4A6DA8</color>
+    <color name="text_primary">#FF1F2226</color>
+    <color name="text_dim">#FF6B7078</color>
 </resources>

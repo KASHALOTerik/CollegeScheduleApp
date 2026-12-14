@@ -15,6 +15,45 @@
         android:padding="20dp">
 
         <TextView
+            android:id="@+id/night_mode_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_theme_label"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/radio_night_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rb_theme_dark"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:text="@string/theme_dark"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <RadioButton
+                android:id="@+id/rb_theme_light"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:text="@string/theme_light"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+        </RadioGroup>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
             android:id="@+id/group_segment_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -81,15 +120,6 @@
             android:layout_weight="1" />
 
         <TextView
-            android:id="@+id/refresh_note"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="@string/settings_refresh_note"
-            android:textColor="@color/text_dim"
-            android:textSize="12sp" />
-
-        <TextView
             android:id="@+id/exact_alarm_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -120,23 +150,17 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <Button
-            android:id="@+id/btn_save"
+        <!-- Примечание о частоте обновления — самый низ экрана (под всеми блоками),
+             над номером версии. Настройки сохраняются автоматически при выходе,
+             поэтому кнопок «Сохранить»/«Назад» здесь нет. -->
+        <TextView
+            android:id="@+id/refresh_note"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="26dp"
-            android:backgroundTint="@color/accent"
-            android:text="@string/btn_save"
-            android:textColor="@color/bg" />
-
-        <Button
-            android:id="@+id/btn_back"
-            style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/btn_back"
-            android:textColor="@color/text_dim" />
+            android:layout_marginTop="18dp"
+            android:text="@string/settings_refresh_note"
+            android:textColor="@color/text_dim"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/settings_version"
