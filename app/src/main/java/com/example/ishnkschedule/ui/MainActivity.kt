@@ -19,6 +19,7 @@ import com.example.ishnkschedule.alarm.ExactAlarmPermission
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
 import com.example.ishnkschedule.model.LessonStatus
+import com.example.ishnkschedule.model.status
 import com.example.ishnkschedule.widget.WidgetRefresher
 import com.example.ishnkschedule.widget.WidgetUpdateReceiver
 import java.text.SimpleDateFormat
