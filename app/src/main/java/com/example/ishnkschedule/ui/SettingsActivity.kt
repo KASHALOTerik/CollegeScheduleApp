@@ -144,14 +144,7 @@ class SettingsActivity : AppCompatActivity() {
         bindToggle(R.id.sw_dh_month, { AppPrefs.dhMonth(this) }, { AppPrefs.setDhMonth(this, it) })
         bindToggle(R.id.sw_dh_today, { AppPrefs.dhToday(this) }, { AppPrefs.setDhToday(this, it) })
 
-        // --- Виджет: режим времени и содержимое ---
-        val radioWMode = findViewById<RadioGroup>(R.id.radio_w_mode)
-        radioWMode.check(if (AppPrefs.wCountdown(this)) R.id.rb_w_countdown else R.id.rb_w_clock)
-        radioWMode.setOnCheckedChangeListener { _, checkedId ->
-            AppPrefs.setWCountdown(this, checkedId == R.id.rb_w_countdown)
-            settingsChanged = true
-            WidgetRefresher.refreshAll(applicationContext)
-        }
+        // --- Виджет: содержимое ---
         bindToggle(R.id.sw_w_next_info,
             { AppPrefs.wNextInfo(this) }, { AppPrefs.setWNextInfo(this, it) })
         bindToggle(R.id.sw_w_next_teacher,

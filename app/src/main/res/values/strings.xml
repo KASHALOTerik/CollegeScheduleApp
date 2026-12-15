@@ -3,12 +3,12 @@
     <string name="widget_name">Расписание ИШНК</string>
     <string name="widget_desc">Следующая пара, аудитория и преподаватель</string>
     <string name="today">Сегодня</string>
+    <string name="next_pair_btn">Ближайшая пара</string>
 
     <string name="load_error">Не удалось загрузить расписание.\nПроверьте интернет и попробуйте ещё раз.</string>
     <string name="empty_day">На этот день занятий не запланировано</string>
     <string name="break_plate">Перемена · %d мин</string>
     <string name="status_current">Идёт сейчас</string>
-    <string name="subgroup_common">Все вместе</string>
     <string name="subgroup_label">Подгр. %1$d</string>
     <string name="room_label">ауд. %1$s</string>
     <string name="date_today">Сегодня, %1$s</string>
@@ -72,9 +72,7 @@
 
     <!-- Виджет -->
     <string name="settings_widget_title">Виджет</string>
-    <string name="w_countdown_label">До начала пары показывать</string>
-    <string name="w_mode_countdown">Обратный отсчёт</string>
-    <string name="w_mode_clock">Обычные часы</string>
+
     <string name="w_next_info_label">Следующая пара: подгруппа и аудитория</string>
     <string name="w_next_teacher_label">Следующая пара: преподаватель</string>
     <string name="w_current_subject_label">Текущая пара: предмет и номер</string>

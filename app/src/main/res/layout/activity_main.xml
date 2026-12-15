@@ -48,7 +48,7 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <!-- Нижняя панель: широкая центрированная кнопка «Сегодня». -->
+    <!-- Нижняя панель: две равные кнопки — «Сегодня» и «Ближайшая пара». -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -60,14 +60,32 @@
 
         <TextView
             android:id="@+id/btn_today"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="36dp"
+            android:layout_weight="1"
             android:background="@drawable/bg_today_pill"
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:maxLines="1"
             android:text="@string/today"
+            android:textColor="@color/accent"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/btn_next_pair"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_today_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/next_pair_btn"
             android:textColor="@color/accent"
             android:textSize="13sp" />
     </LinearLayout>

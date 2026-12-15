@@ -315,19 +315,21 @@ class DayPageFragment : Fragment() {
             topicView.setTextColor(dim)
         }
 
-        // Строки подгрупп: общая пара отличается от строк «Подгр. N».
+        // Строки подгрупп: у общей пары префикс «Все вместе» не нужен — только
+        // преподаватель и аудитория (как обычные строки «Подгр. N» без номера).
         for (sg in lesson.subgroups.sortedBy { it.number }) {
-            val sgRow = layoutInflater.inflate(R.layout.item_subgroup, subGroupContainer, false)
-            val sgText = sgRow.findViewById<TextView>(R.id.subgroup_text)
-
-            sgText.text = buildList {
-                add(if (sg.common) getString(R.string.subgroup_common)
-                else getString(R.string.subgroup_label, sg.number))
+            val sgParts = buildList {
+                if (!sg.common) add(getString(R.string.subgroup_label, sg.number))
                 if (showTeacher && sg.teacher.isNotBlank())
                     add(formatTeacherName(sg.teacher, nameFormat))
                 if (showRoom && sg.room.isNotBlank())
                     add(getString(R.string.room_label, sg.room))
             }.joinToString(" · ")
+            if (sgParts.isBlank()) continue // строка без содержимого — не рисуем
+
+            val sgRow = layoutInflater.inflate(R.layout.item_subgroup, subGroupContainer, false)
+            val sgText = sgRow.findViewById<TextView>(R.id.subgroup_text)
+            sgText.text = sgParts
 
             sgText.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_dim))
             sgRow.setBackgroundColor(0)

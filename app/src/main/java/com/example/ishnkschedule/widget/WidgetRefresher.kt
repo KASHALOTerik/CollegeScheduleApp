@@ -309,12 +309,12 @@ object WidgetRefresher {
             ?: lesson.subgroups.firstOrNull()
 
     /**
-     * Строка отсчёта или обычные часы. w_countdown вкл (по умолчанию) — «через N ч/мин»
-     * + состояние «до HH:MM»; выкл — те же места показывают текущее время.
+     * Строка времени виджета. Есть пара, до которой осталось время — обратный
+     * отсчёт «через N ч/мин» + состояние «до HH:MM»; иначе (пара уже шла или пар нет)
+     * на этом же месте показываем текущее время.
      */
     private fun setCountdownRow(context: Context, views: RemoteViews, secondsLeft: Int, nowMin: Int) {
-        val wCountdown = AppPrefs.wCountdown(context)
-        if (wCountdown && secondsLeft > 0) {
+        if (secondsLeft > 0) {
             val h = secondsLeft / 3600
             val m = (secondsLeft % 3600) / 60
             views.setTextViewText(R.id.widget_countdown,
@@ -322,7 +322,7 @@ object WidgetRefresher {
                 else context.getString(R.string.w_countdown_m, m))
             views.setViewVisibility(R.id.widget_state, View.VISIBLE)
         } else {
-            // Выключен отсчёт — показываем текущее время (обновляется вместе с виджетом).
+            // Отсчёта нет — показываем текущее время (обновляется вместе с виджетом).
             views.setTextViewText(R.id.widget_countdown, "%02d:%02d".format(nowMin / 60, nowMin % 60))
             views.setViewVisibility(R.id.widget_state, View.GONE)
         }

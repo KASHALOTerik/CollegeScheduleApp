@@ -50,8 +50,6 @@ object AppPrefs {
     const val KEY_PAIR_NUMBER_FORMAT = "pair_number_format"
 
     // --- Виджет ---
-    /** true = обратный отсчёт до звонка; false = обычные часы. */
-    const val KEY_W_COUNTDOWN = "w_countdown"
     /** Следующая пара: подгруппа + аудитория (строка деталей). */
     const val KEY_W_NEXT_INFO = "w_next_info"
     /** Следующая пара: ФИО преподавателя (отдельная строка). */
@@ -230,14 +228,6 @@ object AppPrefs {
     }
 
     // --- Виджет ---
-
-    /** Показывать обратный отсчёт до звонка (по умолчанию да; иначе — обычные часы). */
-    fun wCountdown(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_W_COUNTDOWN, true)
-
-    fun setWCountdown(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean(KEY_W_COUNTDOWN, value).apply()
-    }
 
     /** Следующая пара — подгруппа и аудитория. */
     fun wNextInfo(context: Context): Boolean =

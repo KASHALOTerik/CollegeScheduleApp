@@ -18,6 +18,7 @@ import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.alarm.ExactAlarmPermission
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
+import com.example.ishnkschedule.model.LessonStatus
 import com.example.ishnkschedule.widget.WidgetRefresher
 import com.example.ishnkschedule.widget.WidgetUpdateReceiver
 import java.text.SimpleDateFormat
@@ -108,6 +109,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btn_today).setOnClickListener {
             checkDayChange()
             pager.setCurrentItem(DayPagerAdapter.TODAY_INDEX, true)
+        }
+        // «Ближайшая пара»: сегодняшняя ближайшая не начавшаяся пара; если их нет — завтра.
+        findViewById<TextView>(R.id.btn_next_pair).setOnClickListener {
+            val todayIso = ScheduleCache.todayIso()
+            val nowMin = ScheduleCache.currentMinuteOfDay()
+            val lessonsToday = ScheduleCache.load(this, todayIso)?.sortedBy { it.pairNumber }
+                ?: emptyList()
+            val hasFutureToday = lessonsToday.any { it.status(nowMin) == LessonStatus.FUTURE }
+            showDate(if (hasFutureToday) todayIso else ScheduleCache.plusOneDay(todayIso), smooth = true)
         }
         findViewById<ImageButton>(R.id.btn_settings).setOnClickListener {
             settingsLauncher.launch(Intent(this, SettingsActivity::class.java))

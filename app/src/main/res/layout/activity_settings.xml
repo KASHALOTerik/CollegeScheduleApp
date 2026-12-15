@@ -337,40 +337,6 @@
             android:textColor="@color/text_primary"
             android:textSize="16sp" />
 
-        <TextView
-            android:id="@+id/w_countdown_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/w_countdown_label"
-            android:textColor="@color/text_dim"
-            android:textSize="13sp" />
-
-        <RadioGroup
-            android:id="@+id/radio_w_mode"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/rb_w_countdown"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/w_mode_countdown"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp" />
-
-            <RadioButton
-                android:id="@+id/rb_w_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:text="@string/w_mode_clock"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp" />
-        </RadioGroup>
-
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/sw_w_next_info"
             android:layout_width="match_parent"
