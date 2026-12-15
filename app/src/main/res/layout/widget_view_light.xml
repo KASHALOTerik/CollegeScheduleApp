@@ -70,19 +70,26 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <!-- Отсчёт — приоритетный (wrap_content, одна строка). Состояние сжимается
+             первым: на узких ячейках Android 10 длинный отсчёт вместе с «до HH:MM»
+             вылезал за карточку и обрезался посередине без многоточия. -->
         <TextView
             android:id="@+id/widget_countdown"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:maxLines="1"
             android:textColor="#FF4A6DA8"
             android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_state"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:layout_marginStart="6dp"
+            android:singleLine="true"
+            android:ellipsize="end"
             android:textColor="#FF6B7078"
             android:textSize="13sp" />
 
