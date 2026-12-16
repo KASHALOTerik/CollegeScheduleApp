@@ -173,11 +173,15 @@ class SettingsActivity : AppCompatActivity() {
     /**
      * Manual update check: fetches update.json in the background, compares versionCode
      * with the installed one (BuildConfig). If a newer release exists, shows a dialog
-     * with changelog; download/install will be added as separate steps.
+     * with changelog; «Скачать» запускает ApkDownloader в фоне. Ручная проверка
+     * не считается изменением настроек (settingsChanged остаётся false).
      */
     private fun checkForUpdates(button: Button) {
         button.isEnabled = false
         Thread {
+            // Ручную проверку тоже отмечаем для автопроверки: раз пользователь
+            // проверил сам, следующая автопроверка не долбит GitHub раньше 24 часов.
+            AppPrefs.stampAutoUpdateCheck(this@SettingsActivity)
             val remote = UpdateChecker.fetchLatest()
             runOnUiThread {
                 button.isEnabled = true
@@ -185,19 +189,10 @@ class SettingsActivity : AppCompatActivity() {
                     remote == null -> toast(R.string.update_check_failed)
                     UpdateChecker.isUpToDate(remote, BuildConfig.VERSION_CODE) ->
                         toast(R.string.update_latest_toast)
-                    else -> showNewVersionDialog(remote)
+                    else -> UpdateDialogs.showNewVersion(this, remote)
                 }
             }
         }.start()
-    }
-
-    private fun showNewVersionDialog(remote: UpdateChecker.RemoteUpdate) {
-        val title = remote.versionName.ifBlank { remote.versionCode.toString() }
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.update_new_version_title, title))
-            .setMessage(remote.changelog.ifBlank { getString(R.string.update_no_changelog) })
-            .setPositiveButton(R.string.update_dialog_ok, null)
-            .show()
     }
 
     /**

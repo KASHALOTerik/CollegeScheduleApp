@@ -63,6 +63,29 @@ object AppPrefs {
     fun prefs(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    // --- Автопроверка обновлений при запуске ---
+    /** Интервал между автопроверками: 24 часа. */
+    private const val AUTO_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+    /** Метка времени последней автопроверки (мс); 0 — ещё не проверяли. */
+    const val KEY_UPDATE_LAST_AUTO_CHECK_MS = "update_last_auto_check_ms"
+
+    /** true, если с последней автопроверки прошло больше 24 часов. */
+    fun shouldAutoUpdateCheck(context: Context): Boolean {
+        val last = prefs(context).getLong(KEY_UPDATE_LAST_AUTO_CHECK_MS, 0L)
+        return System.currentTimeMillis() - last >= AUTO_CHECK_INTERVAL_MS
+    }
+
+    /**
+     * Помечает время автопроверки ДО запроса, а не после успеха.
+     * При сбое сети приложение всё равно проверит снова через 24 часа,
+     * а не будет долбить GitHub при каждом запуске до первого успеха.
+     */
+    fun stampAutoUpdateCheck(context: Context) {
+        prefs(context).edit()
+            .putLong(KEY_UPDATE_LAST_AUTO_CHECK_MS, System.currentTimeMillis())
+            .apply()
+    }
+
     /** Сегмент группы в URL расписания. */
     fun groupSegment(context: Context): String =
         prefs(context).getString(KEY_GROUP_SEGMENT, "550") ?: "550"

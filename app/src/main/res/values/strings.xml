@@ -107,4 +107,10 @@
     <string name="update_new_version_title">Новая версия %1$s</string>
     <string name="update_no_changelog">Описание релиза не указано.</string>
     <string name="update_dialog_ok">Закрыть</string>
+    <string name="update_channel_name">Обновление</string>
+    <string name="update_channel_desc">Прогресс загрузки обновлений приложения.</string>
+    <string name="update_download">Скачать</string>
+    <string name="update_no_download_url">Ссылка на APK не указана в списке обновлений.</string>
+    <string name="update_downloading_toast">Обновление скачивается — следите за уведомлением.</string>
+    <string name="update_download_failed">Не удалось скачать обновление. Попробуйте позже.</string>
 </resources>

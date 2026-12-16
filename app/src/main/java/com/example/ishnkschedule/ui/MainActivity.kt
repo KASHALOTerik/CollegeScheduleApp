@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.viewpager2.widget.ViewPager2
+import com.example.ishnkschedule.BuildConfig
 import com.example.ishnkschedule.R
 import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.alarm.ExactAlarmPermission
@@ -20,6 +21,7 @@ import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
 import com.example.ishnkschedule.model.LessonStatus
 import com.example.ishnkschedule.model.status
+import com.example.ishnkschedule.net.UpdateChecker
 import com.example.ishnkschedule.widget.WidgetRefresher
 import com.example.ishnkschedule.widget.WidgetUpdateReceiver
 import java.text.SimpleDateFormat
@@ -129,6 +131,19 @@ class MainActivity : AppCompatActivity() {
         // Дата из уведомления/виджета → прыжок к этому дню; по умолчанию — сегодня.
         val initial = intent.getStringExtra(EXTRA_DATE_ISO) ?: currentTodayIso
         showDate(initial, smooth = false)
+
+        // Автопроверка обновлений: не чаще раза в 24 часа (AppPrefs.shouldAutoUpdateCheck),
+        // в фоне, чтобы не блокировать UI при медленном интернете.
+        if (AppPrefs.shouldAutoUpdateCheck(this)) {
+            AppPrefs.stampAutoUpdateCheck(this)
+            Thread {
+                runCatching { UpdateChecker.fetchLatest() }.getOrNull()?.let { remote ->
+                    if (!UpdateChecker.isUpToDate(remote, BuildConfig.VERSION_CODE)) {
+                        runOnUiThread { UpdateDialogs.showNewVersion(this, remote) }
+                    }
+                }
+            }.start()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

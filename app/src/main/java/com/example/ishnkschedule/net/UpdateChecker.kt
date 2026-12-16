@@ -28,7 +28,9 @@ object UpdateChecker {
     data class RemoteUpdate(
         val versionCode: Int,
         val versionName: String,
-        val changelog: String
+        val changelog: String,
+        /** Прямая ссылка на APK (поле download_url). Пустая, если файла нет. */
+        val downloadUrl: String = ""
     )
 
     /**
@@ -47,7 +49,8 @@ object UpdateChecker {
             RemoteUpdate(
                 versionCode = json.optInt("version_code", 0),
                 versionName = json.optString("version_name", ""),
-                changelog = json.optString("changelog", "")
+                changelog = json.optString("changelog", ""),
+                downloadUrl = json.optString("download_url", "").trim()
             )
         }
     } catch (e: Exception) {
