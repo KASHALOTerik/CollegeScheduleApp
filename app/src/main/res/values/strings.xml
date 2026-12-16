@@ -87,4 +87,13 @@
     <string name="exact_alarm_granted">Точные напоминания разрешены.</string>
     <string name="exact_alarm_denied">Точные напоминания не разрешены. Система может сдвигать их по времени.</string>
     <string name="version_format">Версия %1$s</string>
+
+    <!-- Обратная связь -->
+    <string name="settings_feedback_label">Обратная связь</string>
+    <string name="settings_feedback_button">Сообщить о баге или предложении</string>
+    <string name="feedback_dialog_hint">Опишите проблему или предложение…</string>
+    <string name="feedback_send">Отправить</string>
+    <string name="feedback_sent">Сообщение отправлено.</string>
+    <string name="feedback_queued">Нет связи. Сообщение сохранено и отправится автоматически при следующем подключении.</string>
+    <string name="feedback_no_email">Почтовый клиент не найден — сообщение ждёт в очереди.</string>
 </resources>

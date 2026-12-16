@@ -2,12 +2,15 @@ package com.example.ishnkschedule.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.MotionEvent
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioGroup
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SwitchCompat
@@ -16,6 +19,8 @@ import com.example.ishnkschedule.R
 import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.alarm.ExactAlarmPermission
 import com.example.ishnkschedule.cache.AppPrefs
+import com.example.ishnkschedule.net.FeedbackQueue
+import com.example.ishnkschedule.net.FeedbackSender
 import com.example.ishnkschedule.widget.WidgetRefresher
 import kotlin.math.abs
 
@@ -153,6 +158,60 @@ class SettingsActivity : AppCompatActivity() {
             { AppPrefs.wCurrentSubject(this) }, { AppPrefs.setWCurrentSubject(this, it) })
 
         btnExactAlarm.setOnClickListener { ExactAlarmPermission.openSettings(this) }
+
+        val btnFeedback = findViewById<Button>(R.id.btn_feedback)
+        btnFeedback.setOnClickListener { showFeedbackDialog() }
+    }
+
+    /**
+     * Диалог обратной связи: одно текстовое поле. Отправка — в фоне:
+     * Telegram → успех; иначе сообщение в очередь + mailto-фолбэк (если задан адрес).
+     */
+    private fun showFeedbackDialog() {
+        val input = EditText(this).apply {
+            setHint(getString(R.string.feedback_dialog_hint))
+            minLines = 3
+            maxLines = 6
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.settings_feedback_label))
+            .setView(input)
+            .setPositiveButton(R.string.feedback_send) { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isNotEmpty()) Thread { submitFeedback(text) }.start()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Отправка одного сообщения из фонового потока. */
+    private fun submitFeedback(text: String) {
+        val appCtx = applicationContext
+        if (FeedbackSender.send(appCtx, text)) {
+            runOnUiThread { toast(R.string.feedback_sent) }
+            return
+        }
+
+        // Telegram не сработал — копим в очередь и пробуем почту как фолбэк.
+        FeedbackQueue.enqueue(appCtx, text)
+
+        val mail = FeedbackSender.mailIntent(appCtx, text)
+        if (mail == null) {
+            runOnUiThread { toast(R.string.feedback_queued) }
+            return
+        }
+        try {
+            // startActivity из фонового потока требует NEW_TASK; ставим флаг сами.
+            mail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runOnUiThread { startActivity(mail) }
+            runOnUiThread { toast(R.string.feedback_queued) }
+        } catch (e: Exception) {
+            runOnUiThread { toast(R.string.feedback_no_email) }
+        }
+    }
+
+    private fun toast(resId: Int) {
+        Toast.makeText(this, resId, Toast.LENGTH_LONG).show()
     }
 
     /**

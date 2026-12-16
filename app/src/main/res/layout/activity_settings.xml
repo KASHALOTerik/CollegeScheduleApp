@@ -398,6 +398,29 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
+        <!-- === Обратная связь === -->
+        <TextView
+            android:id="@+id/feedback_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_feedback_label"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_feedback"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/settings_feedback_button"
+            android:textColor="@color/accent" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
         <!-- Примечание о частоте обновления — самый низ экрана (под всеми блоками),
              над номером версии. Настройки сохраняются автоматически при выходе,
              поэтому кнопок «Сохранить»/«Назад» здесь нет. -->

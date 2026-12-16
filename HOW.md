@@ -145,3 +145,11 @@ com.example.ishnkschedule
 
 ## Итог раунда (12.12.2026)
 - Реализовано всё по плану выше; детали кода — PROC.md «Шаг 14c». Версия bumped до versionCode 2 / «1.1», viewpager2:1.1.0. Сборка BUILD SUCCESSFUL (~22s). APK в корне проекта. Финальный commit+push выполнен.
+
+---
+
+# Система обратной связи (16.12.2026, PA-0.11)
+
+- **Основной канал:** Telegram Bot API `sendMessage`. Токен и chat_id — константы в `net/FeedbackSender.kt` (репозиторий публичный; риск принят пользователем). Контекст (версия, Android, устройство) подставляется автоматически, пользователь вводит только текст.
+- **Офлайн:** `net/FeedbackQueue.kt` — SharedPreferences + JSON, до 50 записей (старейшие вытесняются). Flush при следующем успешном сетевом цикле: DayPageFragment (после fetchAndSave) и WidgetUpdateReceiver.fetchAndCache (после save в кэш).
+- **Фолбэк:** mailto на EMAIL из FeedbackSender; пока EMAIL пуст — фолбэк выключен, сообщения ждут в очереди. Без почтового клиента на устройстве сообщение остаётся в очереди.

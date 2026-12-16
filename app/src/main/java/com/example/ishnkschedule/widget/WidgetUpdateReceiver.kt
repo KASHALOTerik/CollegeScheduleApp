@@ -10,6 +10,7 @@ import android.util.Log
 import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.cache.ScheduleCache
+import com.example.ishnkschedule.net.FeedbackQueue
 import com.example.ishnkschedule.net.ScheduleFetcher
 import com.example.ishnkschedule.parse.DayPageParser
 
@@ -139,6 +140,8 @@ class WidgetUpdateReceiver : BroadcastReceiver() {
             val html = ScheduleFetcher.fetchHtml(url) ?: return // нет сети — работаем из кэша
             val lessons = DayPageParser.parse(html)
             ScheduleCache.save(context, dateIso, lessons)
+            // Сеть была живой — досылаем накопленную очередь обратной связи.
+            FeedbackQueue.flush(context)
             WidgetRefresher.refreshAll(context)
             if (dateIso == ScheduleCache.todayIso()) {
                 AlarmScheduler.rescheduleForToday(context)

@@ -129,3 +129,11 @@
 3. **Общая пара без «Все вместе».** В `DayPageFragment.bindRow` у подгрупп с `sg.common == true` теперь рисуется только «преподаватель · ауд.», без префикса-надписи; строка без содержимого не создаётся вообще (проверка `sgParts.isBlank()`). Строка `subgroup_common` удалена из strings.xml как осиротевшая.
 
 Версия поднята: versionCode 6→7, versionName «PA-0.09»→«PA-0.10». Commit PA-0.10: `3a0a5ed` (все правки + bump). Первая сборка упала: `Unresolved reference: status` в MainActivity.kt — top-level extension-функция `Lesson.status()` требует явного импорта (`import com.example.ishnkschedule.model.status`, как уже есть в DayPageFragment/AlarmScheduler). Фикс отдельным коммитом: `3cef089`. После него `assembleDebug` → BUILD SUCCESSFUL, EXIT=0. APK скопирован в корень как «Расписание ИШНК.apk» (~6,5 МБ). Оба коммита запушены в main.
+
+**Шаг 17. Задача: система обратной связи через Telegram-бота (16.12.2026), PA-0.11.**
+- Каналы: Telegram Bot API `sendMessage` — основной; при ошибке — mailto-фолбэк; без сети сообщение копится в очереди и досылается при следующем успешном сетевом цикле.
+- Новый файл `net/FeedbackSender.kt`: отправка; контекст (версия приложения, Android, устройство) подставляется автоматически; send() не бросает исключений. Токен и chat_id зашиты прямо в коде — репозиторий публичный, риск принят пользователем. EMAIL для mailto пока пуст → фолбэк отключён (сообщения ждут в очереди); адрес получателя ждём от пользователя.
+- Новый файл `net/FeedbackQueue.kt`: очередь в SharedPreferences (JSON), лимит 50 записей с вытеснением старейших; enqueue/flush/pendingCount.
+- UI: секция «Обратная связь» в SettingsActivity после блока «Точные напоминания»; AlertDialog + EditText (только текст сообщения); успех → toast «отправлено», иначе enqueue + mailto-fallback («поставлено в очередь» / нет почтового клиента).
+- Досылка очереди (flush) привязана к успешным сетевым циклам: DayPageFragment — executor-ветка после fetchAndSave (флаг `fetched`, захвачен до старта потока); WidgetUpdateReceiver — в `fetchAndCache` после ScheduleCache.save.
+- Версия: versionCode 7→8, «PA-0.10»→«PA-0.11». Первая сборка упала на одной ошибке: `FeedbackQueue.flush(appCtx)` в WidgetUpdateReceiver — переменная из чужого скоупа → заменено на `flush(context)`. После фикса assembleDebug → BUILD SUCCESSFUL, EXIT=0.

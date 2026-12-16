@@ -22,6 +22,7 @@ import com.example.ishnkschedule.model.formatTeacherName
 import com.example.ishnkschedule.model.minutesToHHmm
 import com.example.ishnkschedule.model.romanPairNumber
 import com.example.ishnkschedule.model.status
+import com.example.ishnkschedule.net.FeedbackQueue
 import com.example.ishnkschedule.net.ScheduleFetcher
 import com.example.ishnkschedule.parse.DayPageParser
 import com.example.ishnkschedule.widget.WidgetRefresher
@@ -128,9 +129,13 @@ class DayPageFragment : Fragment() {
         if (!isCurrentPage()) return
 
         executor.execute {
+            // Сетевой цикл прошёл — можно дослать накопленную очередь обратной связи.
+            var fetched = false
+
             // 1. Текущий (открытый) день — первым.
             if (!ScheduleCache.isFresh(appCtx, dateIso)) {
                 fetchAndSave(appCtx, segment, dateIso)?.let { lessons ->
+                    fetched = true
                     activity.runOnUiThread {
                         if (!isAdded || view == null) return@runOnUiThread
                         renderLessons(lessons)
@@ -154,9 +159,13 @@ class DayPageFragment : Fragment() {
             val tomorrow = ScheduleCache.plusOneDay(ScheduleCache.todayIso())
             if (!ScheduleCache.isFresh(appCtx, tomorrow)) {
                 if (fetchAndSave(appCtx, segment, tomorrow) != null) {
+                    fetched = true
                     activity.runOnUiThread { WidgetRefresher.refreshAll(appCtx) }
                 }
             }
+
+            // 3. Сеть была живой — досылаем очередь обратной связи (если есть).
+            if (fetched) FeedbackQueue.flush(appCtx)
         }
     }
 
