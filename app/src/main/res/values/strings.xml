@@ -98,4 +98,13 @@
     <string name="feedback_no_email">Почтовый клиент не найден — сообщение ждёт в очереди.</string>
     <string name="feedback_saved_local">Telegram недоступен. Сообщение сохранено в очереди и в файл feedback_outbox.txt (папка данных приложения).</string>
     <string name="feedback_mail_opened">Открыт черновик письма; сообщение также сохранено в очереди и локальный журнал.</string>
+
+    <!-- Обновления -->
+    <string name="settings_update_label">Обновления</string>
+    <string name="settings_update_button">Проверить обновления</string>
+    <string name="update_latest_toast">Вы используете последнюю версию.</string>
+    <string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение к интернету.</string>
+    <string name="update_new_version_title">Новая версия %1$s</string>
+    <string name="update_no_changelog">Описание релиза не указано.</string>
+    <string name="update_dialog_ok">Закрыть</string>
 </resources>

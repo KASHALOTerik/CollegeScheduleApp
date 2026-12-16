@@ -3,6 +3,15 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Подпись релиза: keystore лежит вне репозитория (~/.keystores/release.jks),
+// пароли — в ~/.keystores/keystore.properties (только ASCII, в git не попадают).
+def keystoreHome = new File(System.getProperty('user.home'), '.keystores')
+def keystorePropsFile = new File(keystoreHome, 'keystore.properties')
+def keystoreProps = new java.util.Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace 'com.example.ishnkschedule'
     compileSdk 34
@@ -11,12 +20,23 @@ android {
         applicationId "com.example.ishnkschedule"
         minSdk 21
         targetSdk 34
-        versionCode 9
-        versionName "PA-0.12"
+        versionCode 10
+        versionName "PA-0.13"
     }
 
     buildFeatures {
         buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (new File(keystoreHome, 'release.jks').exists() && keystorePropsFile.exists()) {
+                storeFile new File(keystoreHome, 'release.jks')
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+            }
+        }
     }
 
     buildTypes {
@@ -28,6 +48,7 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             resValue "string", "app_name", "Расписание ИШНК"
+            signingConfig signingConfigs.release
         }
     }
 

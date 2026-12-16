@@ -22,6 +22,7 @@ import com.example.ishnkschedule.cache.AppPrefs
 import com.example.ishnkschedule.net.FeedbackLog
 import com.example.ishnkschedule.net.FeedbackQueue
 import com.example.ishnkschedule.net.FeedbackSender
+import com.example.ishnkschedule.net.UpdateChecker
 import com.example.ishnkschedule.widget.WidgetRefresher
 import kotlin.math.abs
 
@@ -162,6 +163,41 @@ class SettingsActivity : AppCompatActivity() {
 
         val btnFeedback = findViewById<Button>(R.id.btn_feedback)
         btnFeedback.setOnClickListener { showFeedbackDialog() }
+
+        // Manual update check: while loading the button is disabled,
+        // result shown via toast or dialog (see checkForUpdates()).
+        val btnCheckUpdates = findViewById<Button>(R.id.btn_check_updates)
+        btnCheckUpdates.setOnClickListener { view -> if (view is Button) checkForUpdates(view) }
+    }
+
+    /**
+     * Manual update check: fetches update.json in the background, compares versionCode
+     * with the installed one (BuildConfig). If a newer release exists, shows a dialog
+     * with changelog; download/install will be added as separate steps.
+     */
+    private fun checkForUpdates(button: Button) {
+        button.isEnabled = false
+        Thread {
+            val remote = UpdateChecker.fetchLatest()
+            runOnUiThread {
+                button.isEnabled = true
+                when {
+                    remote == null -> toast(R.string.update_check_failed)
+                    UpdateChecker.isUpToDate(remote, BuildConfig.VERSION_CODE) ->
+                        toast(R.string.update_latest_toast)
+                    else -> showNewVersionDialog(remote)
+                }
+            }
+        }.start()
+    }
+
+    private fun showNewVersionDialog(remote: UpdateChecker.RemoteUpdate) {
+        val title = remote.versionName.ifBlank { remote.versionCode.toString() }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_new_version_title, title))
+            .setMessage(remote.changelog.ifBlank { getString(R.string.update_no_changelog) })
+            .setPositiveButton(R.string.update_dialog_ok, null)
+            .show()
     }
 
     /**

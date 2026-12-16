@@ -4,3 +4,9 @@ app/build/
 local.properties
 *.apk
 build-check.log
+# --- Ключи подписи: НИКОГДА не коммитить (см. .githooks/pre-push) ---
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.peks
