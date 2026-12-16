@@ -156,4 +156,10 @@
 6. Персистентность настроек: не менялись package/cache-имена, FILE="ishnk_prefs" как есть.
 7. Подсказка об обновлении при запуске только после 17:00 и до 07:30: `AppPrefs.isWithinUpdatePromptWindow()` в MainActivity; ручная проверка из настроек не ограничена (по замыслу задачи).
 8. Обратная связь: текст про VPN добавлен в диалог (`feedback_vpn_note`), логика очереди/отправки не менялась — сообщение ждёт, пока Telegram заработает через VPN. Анализ — `docs/feedback-vpn-analysis.md`.
-Версия: versionCode 13→14, «PA-0.16»→«PA-0.17»; update.json и README обновлены. Сборка — см. следующий шаг.
+Версия: versionCode 13→14, «PA-0.16»→«PA-0.17»; update.json и README обновлены.
+
+**Шаг PA-0.17a. Коммит, push и сборка release-APK (17.12.2026).**
+- Git: все изменения PA-0.17 закоммичены как `ff078df` («PA-0.17 (v14): окна загрузки/обновления, отсчёт до звонка в виджете, имя «Расписание ИНК», VPN-очередь обратной связи») и запушены в origin/main поверх `94b64c9`.
+- Сборка: Gradle 8.9 (без wrapper), JAVA_HOME = `.devtools\jdk-17.0.21.1+2`, ANDROID_HOME = `%LOCALAPPDATA%\Android\Sdk`; **`assembleRelease` → BUILD SUCCESSFUL (59s, 48 задач)**. Подпись — release-конфиг: `~/.keystores/release.jks`, alias ishnk-release; пароли в `~/.keystores/keystore.properties`. Проверка `jarsigner -verify` → **jar verified** (self-signed сертификат — ожидаемо для пользовательского ключа).
+- APK: `app/build/outputs/apk/release/app-release.apk` (5 555 727 байт ≈ 5,3 МБ) скопирован в корень проекта как **«Расписание ИНК.apk»**; старые версии в корне не тронуты.
+- Публикация: юзер выкладывает релиз вручную через GitHub UI (CLI нет). Ассет обязан называться **`IshnkSchedule-PA-0.17.apk`** — под него прописан download_url в update.json; локальное имя «Расписание ИНК.apk» переименовывать не нужно, оно только для корня проекта.
