@@ -1,6 +1,6 @@
 {
-    "version_code": 13,
-    "version_name": "PA-0.16",
-    "changelog": "— Номер версии: PA-0.16 (v13).\n— Изменений в функциональности нет.",
-    "download_url": "https://github.com/KASHALOTerik/CollegeScheduleApp/releases/download/v0.16/IshnkSchedule-PA-0.16.apk"
+    "version_code": 14,
+    "version_name": "PA-0.17",
+    "changelog": "— Номер версии: PA-0.17 (v14).\n— Переименование в «Расписание ИНК».\n— Виджет: обратный отсчёт до ближайшего звонка; текст «на завтра расписание ещё не опубликовано или занятий нет».\n— Загрузка с сайта только между 10:00 и 20:00.\n— Подсказка об обновлении при запуске только после 17:00 и до 07:30.\n— Примечание про VPN в диалоге обратной связи (отправка работает через VPN, сообщения ждут очереди).",
+    "download_url": "https://github.com/KASHALOTerik/CollegeScheduleApp/releases/download/v0.17/IshnkSchedule-PA-0.17.apk"
 }

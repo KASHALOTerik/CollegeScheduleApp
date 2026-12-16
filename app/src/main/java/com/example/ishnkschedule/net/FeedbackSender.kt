@@ -69,7 +69,7 @@ object FeedbackSender {
                 context.packageName, 0).versionName ?: "?"
         } catch (e: Exception) { "?" }
         val device = "${Build.MANUFACTURER} ${Build.MODEL}"
-        return "$text\n\n[ИШНК $version · Android ${Build.VERSION.RELEASE} · $device]"
+        return "$text\n\n[ИНК $version · Android ${Build.VERSION.RELEASE} · $device]"
     }
 
     /** Тема письма для mailto-фолбэка, когда Telegram недоступен. */
@@ -78,7 +78,7 @@ object FeedbackSender {
             context.packageManager.getPackageInfo(
                 context.packageName, 0).versionName ?: "?"
         } catch (e: Exception) { "?" }
-        return "[ИШНК $version] Обратная связь"
+        return "[ИНК $version] Обратная связь"
     }
 
     /**
@@ -98,7 +98,7 @@ object FeedbackSender {
 
     /** Контекст-подпись в plain-text виде: версия, Android, устройство. */
     private fun contextInfo(context: Context): String =
-        "ИШНК ${versionName(context)} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"
+        "ИНК ${versionName(context)} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"
 
     private fun versionName(context: Context): String = try {
         context.packageManager.getPackageInfo(

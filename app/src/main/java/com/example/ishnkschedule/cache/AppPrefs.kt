@@ -3,6 +3,7 @@ package com.example.ishnkschedule.cache
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.example.ishnkschedule.model.StudyGroup
+import java.util.Calendar
 
 /**
  * Настройки приложения (SharedPreferences).
@@ -84,6 +85,35 @@ object AppPrefs {
         prefs(context).edit()
             .putLong(KEY_UPDATE_LAST_AUTO_CHECK_MS, System.currentTimeMillis())
             .apply()
+    }
+
+    // --- Окно автоматической загрузки расписания ---
+
+    /** Первый час окна (включительно). */
+    private const val FETCH_WINDOW_START_HOUR = 10
+    /** Час, после которого окно закрывается (исключая этот час). */
+    private const val FETCH_WINDOW_END_HOUR_EXCLUSIVE = 20
+
+    /**
+     * true, если сейчас между 10:00 и 20:00. Вне этого окна автоматические
+     * запросы расписания к сайту не выполняются (ручное обновление в настройках
+     * не ограничивается).
+     */
+    fun isWithinFetchWindow(): Boolean {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return hour in FETCH_WINDOW_START_HOUR until FETCH_WINDOW_END_HOUR_EXCLUSIVE
+    }
+
+    // --- Окно предложения обновить приложение ---
+
+    /**
+     * true, если сейчас в окне подсказки об обновлении: после 17:00 и до 07:30.
+     * Вне окна автопроверка обновления при запуске не выполняется вовсе.
+     */
+    fun isWithinUpdatePromptWindow(): Boolean {
+        val cal = Calendar.getInstance()
+        val minutesOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return minutesOfDay >= 17 * 60 || minutesOfDay < 7 * 60 + 30
     }
 
     /** Сегмент группы в URL расписания. */

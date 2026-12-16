@@ -126,6 +126,8 @@ class WidgetUpdateReceiver : BroadcastReceiver() {
 
     /** Скачать день, но не чаще раза в 10 минут при неудачах. */
     private fun fetchIfAllowed(context: Context, dateIso: String) {
+        // Загружаем с сайта только в окне 10:00–20:00; вне окна — ничего не качаем.
+        if (!AppPrefs.isWithinFetchWindow()) return
         val prefs = AppPrefs.prefs(context)
         val last = prefs.getLong(FETCH_ATTEMPT_KEY, 0L)
         if (System.currentTimeMillis() - last < FETCH_RETRY_MS) return

@@ -131,22 +131,34 @@ class DayPageFragment : Fragment() {
         executor.execute {
             // Сетевой цикл прошёл — можно дослать накопленную очередь обратной связи.
             var fetched = false
+            // Загружаем с сайта только в окне 10:00–20:00; вне окна не ходим на сервер.
+            val inWindow = AppPrefs.isWithinFetchWindow()
 
             // 1. Текущий (открытый) день — первым.
             if (!ScheduleCache.isFresh(appCtx, dateIso)) {
-                fetchAndSave(appCtx, segment, dateIso)?.let { lessons ->
-                    fetched = true
-                    activity.runOnUiThread {
+                if (inWindow) {
+                    fetchAndSave(appCtx, segment, dateIso)?.let { lessons ->
+                        fetched = true
+                        activity.runOnUiThread {
+                            if (!isAdded || view == null) return@runOnUiThread
+                            renderLessons(lessons)
+                            WidgetRefresher.refreshAll(appCtx)
+                            if (dateIso == ScheduleCache.todayIso()) {
+                                AlarmScheduler.rescheduleForToday(appCtx)
+                            }
+                        }
+                    } ?: activity.runOnUiThread {
                         if (!isAdded || view == null) return@runOnUiThread
-                        renderLessons(lessons)
-                        WidgetRefresher.refreshAll(appCtx)
-                        if (dateIso == ScheduleCache.todayIso()) {
-                            AlarmScheduler.rescheduleForToday(appCtx)
+                        if (cached == null) {
+                            progress.visibility = View.GONE
+                            lessonList.removeAllViews()
+                            emptyView.text = getString(R.string.load_error)
+                            emptyView.visibility = View.VISIBLE
                         }
                     }
-                } ?: activity.runOnUiThread {
-                    if (!isAdded || view == null) return@runOnUiThread
-                    if (cached == null) {
+                } else if (cached == null) {
+                    // Вне окна и без кэша — показываем сообщение вместо бесконечного спиннера.
+                    activity.runOnUiThread {
                         progress.visibility = View.GONE
                         lessonList.removeAllViews()
                         emptyView.text = getString(R.string.load_error)
@@ -156,8 +168,9 @@ class DayPageFragment : Fragment() {
             }
 
             // 2. Только завтра — для виджета. Прошлые и далёкие дни не трогаем.
+            //    Предзагрузка завтра тоже только внутри окна загрузки.
             val tomorrow = ScheduleCache.plusOneDay(ScheduleCache.todayIso())
-            if (!ScheduleCache.isFresh(appCtx, tomorrow)) {
+            if (inWindow && !ScheduleCache.isFresh(appCtx, tomorrow)) {
                 if (fetchAndSave(appCtx, segment, tomorrow) != null) {
                     fetched = true
                     activity.runOnUiThread { WidgetRefresher.refreshAll(appCtx) }

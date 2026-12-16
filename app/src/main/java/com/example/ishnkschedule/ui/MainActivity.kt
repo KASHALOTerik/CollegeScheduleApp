@@ -132,9 +132,9 @@ class MainActivity : AppCompatActivity() {
         val initial = intent.getStringExtra(EXTRA_DATE_ISO) ?: currentTodayIso
         showDate(initial, smooth = false)
 
-        // Автопроверка обновлений: не чаще раза в 24 часа (AppPrefs.shouldAutoUpdateCheck),
-        // в фоне, чтобы не блокировать UI при медленном интернете.
-        if (AppPrefs.shouldAutoUpdateCheck(this)) {
+        // Автопроверка обновлений: только в окне 17:00–07:30 и не чаще раза в 24 часа
+        // (AppPrefs.shouldAutoUpdateCheck), в фоне, чтобы не блокировать UI.
+        if (AppPrefs.isWithinUpdatePromptWindow() && AppPrefs.shouldAutoUpdateCheck(this)) {
             AppPrefs.stampAutoUpdateCheck(this)
             Thread {
                 runCatching { UpdateChecker.fetchLatest() }.getOrNull()?.let { remote ->

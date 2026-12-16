@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_name">Расписание ИШНК</string>
+    <string name="widget_name">Расписание ИНК</string>
     <string name="widget_desc">Следующая пара, аудитория и преподаватель</string>
     <string name="today">Сегодня</string>
     <string name="next_pair_btn">Ближайшая пара</string>
 
     <string name="load_error">Не удалось загрузить расписание.\nПроверьте интернет и попробуйте ещё раз.</string>
-    <string name="empty_day">На этот день занятий не запланировано</string>
+    <string name="empty_day">Расписание ещё не опубликовано или занятий на этот день нет</string>
     <string name="break_plate">Перемена · %d мин</string>
     <string name="status_current">Идёт сейчас</string>
     <string name="subgroup_label">Подгр. %1$d</string>
@@ -93,11 +93,12 @@
     <string name="settings_feedback_button">Сообщить о баге или предложении</string>
     <string name="feedback_dialog_hint">Опишите проблему или предложение…</string>
     <string name="feedback_send">Отправить</string>
-    <string name="feedback_sent">Сообщение отправлено.</string>
-    <string name="feedback_queued">Нет связи. Сообщение сохранено и отправится автоматически при следующем подключении.</string>
+    <string name="feedback_sent">Отправлено через Telegram, спасибо!</string>
+    <string name="feedback_queued">Telegram недоступен (возможно, выключен VPN). Сообщение сохранено и уйдёт автоматически, когда Telegram снова заработает.</string>
     <string name="feedback_no_email">Почтовый клиент не найден — сообщение ждёт в очереди.</string>
     <string name="feedback_saved_local">Telegram недоступен. Сообщение сохранено в очереди и в файл feedback_outbox.txt (папка данных приложения).</string>
     <string name="feedback_mail_opened">Открыт черновик письма; сообщение также сохранено в очереди и локальный журнал.</string>
+    <string name="feedback_vpn_note">Обратная связь работает через Telegram, который доступен при включённом VPN. Если VPN выключен или связи нет, сообщение сохранится и уйдёт автоматически, как только Telegram снова заработает.</string>
 
     <!-- Обновления -->
     <string name="settings_update_label">Обновления</string>

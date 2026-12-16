@@ -20,8 +20,8 @@ android {
         applicationId "com.example.ishnkschedule"
         minSdk 21
         targetSdk 34
-        versionCode 13
-        versionName "PA-0.16"
+        versionCode 14
+        versionName "PA-0.17"
     }
 
     buildFeatures {
@@ -42,12 +42,12 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
-            resValue "string", "app_name", "Расписание ИШНК"
+            resValue "string", "app_name", "Расписание ИНК"
         }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            resValue "string", "app_name", "Расписание ИШНК"
+            resValue "string", "app_name", "Расписание ИНК"
             signingConfig signingConfigs.release
         }
     }

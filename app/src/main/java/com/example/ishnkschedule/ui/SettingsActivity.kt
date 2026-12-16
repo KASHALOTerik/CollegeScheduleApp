@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.MotionEvent
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
@@ -196,8 +197,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * Диалог обратной связи: одно текстовое поле. Отправка — в фоне:
-     * Telegram → успех; иначе сообщение в очередь + mailto-фолбэк (если задан адрес).
+     * Диалог обратной связи: текстовое поле + пометка про VPN. Отправка — в фоне:
+     * Telegram (при включённом VPN) → успех; иначе сообщение в очередь и уйдёт,
+     * когда Telegram снова заработает (через VPN), плюс mailto-фолбэк.
      */
     private fun showFeedbackDialog() {
         val input = EditText(this).apply {
@@ -205,9 +207,23 @@ class SettingsActivity : AppCompatActivity() {
             minLines = 3
             maxLines = 6
         }
+        val note = TextView(this).apply {
+            setText(R.string.feedback_vpn_note)
+            textSize = 12f
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(input, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(note, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT))
+            setPadding(32, 24, 32, 0)
+        }
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.settings_feedback_label))
-            .setView(input)
+            .setView(container)
             .setPositiveButton(R.string.feedback_send) { _, _ ->
                 val text = input.text.toString().trim()
                 if (text.isNotEmpty()) Thread { submitFeedback(text) }.start()
