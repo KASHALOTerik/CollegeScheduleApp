@@ -148,8 +148,8 @@ com.example.ishnkschedule
 
 ---
 
-# Система обратной связи (16.12.2026, PA-0.11)
+# Система обратной связи (16.12.2026, PA-0.11 → PA-0.12)
 
 - **Основной канал:** Telegram Bot API `sendMessage`. Токен и chat_id — константы в `net/FeedbackSender.kt` (репозиторий публичный; риск принят пользователем). Контекст (версия, Android, устройство) подставляется автоматически, пользователь вводит только текст.
 - **Офлайн:** `net/FeedbackQueue.kt` — SharedPreferences + JSON, до 50 записей (старейшие вытесняются). Flush при следующем успешном сетевом цикле: DayPageFragment (после fetchAndSave) и WidgetUpdateReceiver.fetchAndCache (после save в кэш).
-- **Фолбэк:** mailto на EMAIL из FeedbackSender; пока EMAIL пуст — фолбэк выключен, сообщения ждут в очереди. Без почтового клиента на устройстве сообщение остаётся в очереди.
+- **Фолбэк без VPN (PA-0.12):** Telegram блокируется в РФ без VPN, поэтому при его недоступности сообщение дублируется в локальный файл `/storage/emulated/0/Android/data/com.example.ishnkschedule/files/feedback_outbox.txt` (`net/FeedbackLog.kt`, видно через USB/файловый менеджер) и открывается mailto-черновик письма на `valeeverikink@mail.ru` (EMAIL в FeedbackSender). Без почтового клиента остаётся очередь + файл; flush до сих пор досылает только в Telegram.

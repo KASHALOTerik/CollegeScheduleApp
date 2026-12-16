@@ -19,6 +19,7 @@ import com.example.ishnkschedule.R
 import com.example.ishnkschedule.alarm.AlarmScheduler
 import com.example.ishnkschedule.alarm.ExactAlarmPermission
 import com.example.ishnkschedule.cache.AppPrefs
+import com.example.ishnkschedule.net.FeedbackLog
 import com.example.ishnkschedule.net.FeedbackQueue
 import com.example.ishnkschedule.net.FeedbackSender
 import com.example.ishnkschedule.widget.WidgetRefresher
@@ -192,21 +193,25 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
 
-        // Telegram не сработал — копим в очередь и пробуем почту как фолбэк.
+        // Telegram не сработал — копим в очередь и дублируем в локальный журнал.
         FeedbackQueue.enqueue(appCtx, text)
+        val savedFile = FeedbackLog.append(appCtx, text)
 
         val mail = FeedbackSender.mailIntent(appCtx, text)
-        if (mail == null) {
-            runOnUiThread { toast(R.string.feedback_queued) }
-            return
+        if (mail != null) {
+            try {
+                // startActivity из фонового потока требует NEW_TASK; ставим флаг сами.
+                mail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runOnUiThread { startActivity(mail) }
+                runOnUiThread { toast(R.string.feedback_mail_opened) }
+                return
+            } catch (e: Exception) {
+                // Нет почтового клиента — остаёмся с очередью и файлом.
+            }
         }
-        try {
-            // startActivity из фонового потока требует NEW_TASK; ставим флаг сами.
-            mail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runOnUiThread { startActivity(mail) }
-            runOnUiThread { toast(R.string.feedback_queued) }
-        } catch (e: Exception) {
-            runOnUiThread { toast(R.string.feedback_no_email) }
+
+        runOnUiThread {
+            if (savedFile != null) toast(R.string.feedback_saved_local) else toast(R.string.feedback_queued)
         }
     }
 

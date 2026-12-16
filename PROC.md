@@ -137,3 +137,11 @@
 - UI: секция «Обратная связь» в SettingsActivity после блока «Точные напоминания»; AlertDialog + EditText (только текст сообщения); успех → toast «отправлено», иначе enqueue + mailto-fallback («поставлено в очередь» / нет почтового клиента).
 - Досылка очереди (flush) привязана к успешным сетевым циклам: DayPageFragment — executor-ветка после fetchAndSave (флаг `fetched`, захвачен до старта потока); WidgetUpdateReceiver — в `fetchAndCache` после ScheduleCache.save.
 - Версия: versionCode 7→8, «PA-0.10»→«PA-0.11». Первая сборка упала на одной ошибке: `FeedbackQueue.flush(appCtx)` в WidgetUpdateReceiver — переменная из чужого скоупа → заменено на `flush(context)`. После фикса assembleDebug → BUILD SUCCESSFUL, EXIT=0.
+
+**Шаг 18. Задача: фолбэк обратной связи без VPN (16.12.2026), PA-0.12.**
+- Причина обращения: Telegram-бот работает только через VPN (блокировка в РФ) → messages должны попадать куда-то ещё при любой ошибке Telegram, а не только ждать очереди.
+- Новый файл `net/FeedbackLog.kt`: локальный журнал недоставленных сообщений в текстовом файле `/storage/emulated/0/Android/data/com.example.ishnkschedule/files/feedback_outbox.txt` (внутренний filesDir, если внешнего нет). Формат: заголовок «дата · Android · устройство», затем текст сообщения, разделитель. Методы append/logFile/entryCount/clear; вызов из фонового потока.
+- `FeedbackSender.EMAIL` заполнен: `valeeverikink@mail.ru` (выбран mail.ru — внутри РФ надёжнее принимает письма с мобильных сетей, чем Gmail). При неудаче Telegram теперь: enqueue → запись в файл → mailto-черновик с готовым письмом; если почтового клиента нет — остаётся очередь + файл.
+- `SettingsActivity.submitFeedback`: путь ошибки обновлён под три исхода (успех / письмо открыто / только локально); две новые строки в strings.xml (`feedback_saved_local`, `feedback_mail_opened`).
+- Очередь (flush) по-прежнему досылает только в Telegram — mailto не автоматизируется намеренно (автооткрытие письма без действия юзера навязчиво). Локальный файл страхует: что бы ни случилось, сообщения видны через USB/файловый менеджер.
+- Версия: versionCode 8→9, «PA-0.11»→«PA-0.12». Сборка assembleDebug → BUILD SUCCESSFUL (~24s), ошибок компиляции нет.

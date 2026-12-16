@@ -25,10 +25,10 @@ object FeedbackSender {
     private const val CHAT_ID = "8605248832"
 
     /**
-     * Адрес получателя для mailto-фолбэка, когда Telegram недоступен.
-     * Пока пуст — фолбэк отключён, сообщения просто ждут в очереди.
+     * Адрес получателя для mailto-фолбэка, когда Telegram недоступен (без VPN).
+     * Выбран mail.ru: внутри РФ он принимает письма с мобильных сетей надёжнее Gmail.
      */
-    private const val EMAIL = ""
+    private const val EMAIL = "valeeverikink@mail.ru"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)

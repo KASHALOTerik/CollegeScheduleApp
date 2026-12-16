@@ -96,4 +96,6 @@
     <string name="feedback_sent">Сообщение отправлено.</string>
     <string name="feedback_queued">Нет связи. Сообщение сохранено и отправится автоматически при следующем подключении.</string>
     <string name="feedback_no_email">Почтовый клиент не найден — сообщение ждёт в очереди.</string>
+    <string name="feedback_saved_local">Telegram недоступен. Сообщение сохранено в очереди и в файл feedback_outbox.txt (папка данных приложения).</string>
+    <string name="feedback_mail_opened">Открыт черновик письма; сообщение также сохранено в очереди и локальный журнал.</string>
 </resources>
