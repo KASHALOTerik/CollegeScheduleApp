@@ -1,6 +1,6 @@
 {
-    "version_code": 12,
-    "version_name": "PA-0.15",
-    "changelog": "— Номер версии: PA-0.15 (v12).\n— Добавлена проверка обновлений: автоматически при запуске (не чаще раза в 24 часа) и по кнопке «Проверить обновления» в настройках.\n— Обновления скачиваются прямо из приложения, установщик открывается автоматически.",
-    "download_url": "https://github.com/KASHALOTerik/CollegeScheduleApp/releases/download/v0.15/IshnkSchedule-PA-0.15.apk"
+    "version_code": 13,
+    "version_name": "PA-0.16",
+    "changelog": "— Номер версии: PA-0.16 (v13).\n— Изменений в функциональности нет.",
+    "download_url": "https://github.com/KASHALOTerik/CollegeScheduleApp/releases/download/v0.16/IshnkSchedule-PA-0.16.apk"
 }
