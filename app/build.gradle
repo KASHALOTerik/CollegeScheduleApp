@@ -20,8 +20,8 @@ android {
         applicationId "com.example.ishnkschedule"
         minSdk 21
         targetSdk 34
-        versionCode 10
-        versionName "PA-0.13"
+        versionCode 11
+        versionName "PA-0.14"
     }
 
     buildFeatures {
