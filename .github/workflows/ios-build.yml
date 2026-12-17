@@ -16,6 +16,11 @@ permissions:
   contents: write
 
 jobs:
+  probe-mac:
+    runs-on: macos-14
+    steps:
+      - name: Probe macOS runner
+        run: sw_vers
   parser-test:
     runs-on: ubuntu-latest
     container: swift:6.0
