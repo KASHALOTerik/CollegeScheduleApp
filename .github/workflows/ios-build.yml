@@ -16,6 +16,11 @@ permissions:
   contents: write
 
 jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Linux runner
+        run: echo "linux runner ok; now=$(date -u)"
   build:
     runs-on: macos-14
     steps:
