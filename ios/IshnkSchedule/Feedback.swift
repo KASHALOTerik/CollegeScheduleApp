@@ -121,12 +121,11 @@ final class FeedbackService {
         var index = 0
         while index < items.count {
             let text = items[index].m
-            if !text.isEmpty && await send(text: text) {
-                sent += 1
-                index += 1
-            } else {
-                break
-            }
+            if text.isEmpty { break }
+            let delivered = await send(text: text)
+            if !delivered { break }
+            sent += 1
+            index += 1
         }
         let remaining = Array(items.dropFirst(index))
         writeQueue(remaining)
