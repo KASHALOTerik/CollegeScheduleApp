@@ -23,6 +23,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Parser self-test (Linux Swift)
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
