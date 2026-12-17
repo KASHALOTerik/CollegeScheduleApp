@@ -16,11 +16,6 @@ permissions:
   contents: write
 
 jobs:
-  probe-mac:
-    runs-on: macos-14
-    steps:
-      - name: Probe macOS runner
-        run: sw_vers
   parser-test:
     runs-on: ubuntu-latest
     container: swift:6.0
@@ -43,7 +38,8 @@ jobs:
             -o build/self-test
           ./build/self-test samples
   build:
-    runs-on: macos-14
+    # Intel-раннер: arm64-раннеры GitHub часто простаивают в очереди по capacity.
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
