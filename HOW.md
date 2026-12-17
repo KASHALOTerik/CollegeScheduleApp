@@ -153,3 +153,34 @@ com.example.ishnkschedule
 - **Основной канал:** Telegram Bot API `sendMessage`. Токен и chat_id — константы в `net/FeedbackSender.kt` (репозиторий публичный; риск принят пользователем). Контекст (версия, Android, устройство) подставляется автоматически, пользователь вводит только текст.
 - **Офлайн:** `net/FeedbackQueue.kt` — SharedPreferences + JSON, до 50 записей (старейшие вытесняются). Flush при следующем успешном сетевом цикле: DayPageFragment (после fetchAndSave) и WidgetUpdateReceiver.fetchAndCache (после save в кэш).
 - **Фолбэк без VPN (PA-0.12):** Telegram блокируется в РФ без VPN, поэтому при его недоступности сообщение дублируется в локальный файл `/storage/emulated/0/Android/data/com.example.ishnkschedule/files/feedback_outbox.txt` (`net/FeedbackLog.kt`, видно через USB/файловый менеджер) и открывается mailto-черновик письма на `valeeverikink@mail.ru` (EMAIL в FeedbackSender). Без почтового клиента остаётся очередь + файл; flush до сих пор досылает только в Telegram.
+
+---
+
+# iOS-порт (17.12.2026, версия 1.0.0)
+
+## Стек и структура
+- **SwiftUI**, минимальная версия iOS 17.0, только iPhone, только портрет. Проект генерируется XcodeGen из `ios/project.yml` (сам `.xcodeproj` в git не хранится).
+- `ios/Shared/` — общий код приложения и виджета: `Models.swift` (Lesson, Subgroup, LessonStatus, форматирование ФИО/номера пары), `DateUtil.swift` (даты, окно загрузки 10–20, school day), `ScheduleParser.swift` (порт `DayPageParser.kt`), `ScheduleCache.swift` (UserDefaults-кэш `day_<iso>`/`fetch_<iso>`, TTL 60 мин, KEEP_DAYS 60, `clearAll`), `ScheduleApi.swift` (HTTP `http://ishnk.ru/...`, ATS-исключение для ishnk.ru).
+- `ios/IshnkSchedule/` — приложение: `IshnkApp` + `AppDelegate` (UNUserNotificationCenter delegate, deep link `ishnk://`), `AppState` (выбранная дата, revision, обновления), `ScheduleLoader`, `RootView` + `DayPageView` (TabView-пейджер дней, кэш-первый, сеть только для видимой страницы и только в окне 10–20, предзагрузка завтра от сегодня, retry), `LessonCardView`, `SettingsView`, `FeedbackDialogView`, `Prefs`, `Theme`, `Reminders`, `UpdateChecker`, `Feedback`.
+- `ios/IshnkScheduleWidget/ScheduleWidget.swift` — WidgetKit-расширение (`AppIntentConfiguration`, `AppIntentTimelineProvider`, `.systemSmall`/`.systemMedium`). Все настройки Android-виджета перенесены в AppIntent-параметры (сегмент группы, подгруппа, тема, форматы, тумблеры). **App Groups не используются**: виджет хранит свой кэш в `UserDefaults.standard` и сам ходит на сайт, если кэш не свежий и сейчас окно 10–20; основное приложение после загрузки вызывает `WidgetCenter.shared.reloadAllTimelines()`. Поэтому у виджета своя конфигурация (задаётся при добавлении/долгом нажатии на виджет).
+- Таймлайн виджета: шаг 15 минут от now до min(now+6ч, now+24ч) плюс границы (полночь, 5:00, начало/конец пар сегодня/завтра), не больше 64 записей, policy `.atEnd`. Отсчёт — `Text(timerInterval:countsDown:)`.
+- Напоминания: `UNUserNotificationCenter`, идентификаторы `ishnk-reminder-<iso>-<pair>`, лимит 60, планирование на сегодня и завтра по кэшу, при тапе — открытие нужной даты.
+- Обновления: `https://raw.githubusercontent.com/KASHALOTerik/CollegeScheduleApp/main/ios-update.json` (отдельный манифест, Android `update.json` не тронут). Сравнение `version_code` с `CFBundleVersion`; автопроверка при запуске в окне 17:00–07:30 и не чаще раза в 24 ч; ручная проверка тоже ставит отметку времени. «Скачать» открывает `download_url` (IPA в GitHub Releases) во внешнем браузере; при пустом URL — тост.
+- Обратная связь: `FeedbackService` — Telegram Bot API, очередь `feedback_queue` (до 50), журнал `Documents/feedback_outbox.txt`, mailto-фолбэк `valeeverikink@mail.ru`; контекст `ИНК <версия> · iOS <версия ОС> · <модель>`.
+- Android-код, `update.json` и Gradle-файлы не изменялись.
+
+## Сборка и релиз (CI)
+- `.github/workflows/ios-build.yml`:
+  - job `parser-test` — `ubuntu-latest` + контейнер `swift:6.0`, компилирует `Shared/*.swift` + `ParserSelfTest.swift` (копируется в `main.swift`) и запускает самотест на `samples/` (12-08=3, 12-09=4, 12-10=4).
+  - job `build` — `macos-15-intel` (Xcode 16.4): XcodeGen 2.49.1 скачивается готовым zip с GitHub Releases (не `brew install` — на раннере он идёт минутами), `xcodegen generate --spec ios/project.yml`, `xcodebuild -configuration Release -sdk iphoneos ... CODE_SIGNING_ALLOWED=NO`, упаковка `Payload/IshnkSchedule.app` → `IshnkSchedule-<version>.ipa`, artifact `IshnkSchedule-ipa`, при failure — artifact `xcodebuild-log`. На push тега `v*-ios` — `gh release create` с IPA (permissions `contents: write`).
+- Bundle ID: `com.ishnk.schedule` и `com.ishnk.schedule.widget`; `MARKETING_VERSION` 1.0.0, `CURRENT_PROJECT_VERSION` 1; `ios-update.json`: `version_code` 1, `version_name` 1.0.0, `download_url` = релиз `v1.0.0-ios` / `IshnkSchedule-1.0.0.ipa`.
+- Грабли CI: `macos-14` GitHub больше не поддерживает (мгновенный cancel, аннотация «configuration not supported»); `macos-15` (arm64) простоял в очереди 15 минут и упал по capacity («job was not acquired by Runner»); `macos-15-intel` запускается сразу. В Linux-контейнере `swift:6.0` shell по умолчанию `sh`, поэтому для шага нужен `shell: bash` (иначе `set -o pipefail` падает). В Swift `await` нельзя использовать справа от `&&` (ошибка «'await' cannot appear to the right of a non-assignment operator»).
+- Локально на Windows iOS-сборка невозможна: нужен macOS + Xcode. На реальном устройстве приложение не запускалось.
+
+## Роли iOS-файлов
+- `ios/project.yml` — спецификация XcodeGen (таргеты, Info.plist, зависимости, схемы).
+- `ios/Shared/*.swift` — общая логика (модели, парсер, кэш, API, даты).
+- `ios/IshnkSchedule/*.swift` — UI и логика приложения; `Info.plist`, `Assets.xcassets/AppIcon.appiconset`.
+- `ios/IshnkScheduleWidget/ScheduleWidget.swift`, `Info.plist` — виджет.
+- `ios/Tests/ParserSelfTest.swift` — самотест парсера на `samples/`.
+- `ios-update.json` — манифест обновлений iOS.

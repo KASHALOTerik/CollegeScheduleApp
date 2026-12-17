@@ -150,6 +150,20 @@ jobs:
             "- TrollStore (если поддерживается вашей iOS): откройте IPA через TrollStore." \
             "" \
             "После установки откройте приложение один раз, чтобы загрузить расписание; виджет настраивается отдельно (сегмент группы, подгруппа, тема, форматы).")
-          gh release create "${GITHUB_REF_NAME}" "$IPA" \
-            --title "Расписание ИНК ${VERSION} (iOS)" \
-            --notes "$NOTES"
+          # Сеть раннера иногда обрывается на середине запроса (read timeout),
+          # поэтому после create проверяем, что релиз реально существует,
+          # и при необходимости повторяем create или догружаем ассет.
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "$IPA" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "$IPA" \
+              --title "Расписание ИНК ${VERSION} (iOS)" \
+              --notes "$NOTES" || true
+            if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+              gh release upload "${GITHUB_REF_NAME}" "$IPA" --clobber
+            else
+              gh release create "${GITHUB_REF_NAME}" "$IPA" \
+                --title "Расписание ИНК ${VERSION} (iOS)" \
+                --notes "$NOTES"
+            fi
+          fi
