@@ -10,3 +10,14 @@ keystore.properties
 *.keystore
 *.p12
 *.peks
+# --- iOS ---
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+DerivedData/
+*.ipa
+*.app/
+*.dSYM.zip
+*.xcuserdata
+xcuserdata/

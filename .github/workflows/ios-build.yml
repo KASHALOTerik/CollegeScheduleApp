@@ -1,0 +1,124 @@
+name: iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - 'samples/**'
+      - '.github/workflows/ios-build.yml'
+    tags:
+      - 'v*-ios'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Parser self-test (swiftc)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          # Top-level code допустим только в файле с именем main.swift.
+          cp ios/Tests/ParserSelfTest.swift build/main.swift
+          swiftc -O \
+            ios/Shared/Models.swift \
+            ios/Shared/DateUtil.swift \
+            ios/Shared/ScheduleParser.swift \
+            ios/Shared/ScheduleCache.swift \
+            build/main.swift \
+            -o build/self-test
+          ./build/self-test samples
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios/project.yml
+
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/IshnkSchedule.xcodeproj \
+            -scheme IshnkSchedule \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build/xcodebuild.log | grep -E "error:|warning: .*(IshnkSchedule|Shared|Widget)|BUILD (SUCCEEDED|FAILED)|\*\*" || true
+          if ! grep -q "BUILD SUCCEEDED" build/xcodebuild.log; then
+            echo "Build failed. Last lines of log:"
+            tail -n 80 build/xcodebuild.log
+            exit 1
+          fi
+
+      - name: Package IPA
+        id: package
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/IshnkSchedule.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App bundle not found: $APP_PATH"
+            find build/DerivedData/Build/Products -maxdepth 3 -name "*.app" || true
+            exit 1
+          fi
+          echo "App contents:"
+          ls -la "$APP_PATH"
+          if [ ! -d "$APP_PATH/PlugIns/IshnkScheduleWidgetExtension.appex" ]; then
+            echo "Widget extension is not embedded!"
+            exit 1
+          fi
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -qry "IshnkSchedule-${VERSION}.ipa" Payload
+          ls -la "IshnkSchedule-${VERSION}.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IshnkSchedule-ipa
+          path: build/IshnkSchedule-*.ipa
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: build/xcodebuild.log
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-ios')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.package.outputs.version }}"
+          IPA="build/IshnkSchedule-${VERSION}.ipa"
+          NOTES=$(printf '%s\n' \
+            "Неподписанная сборка iOS-версии «Расписание ИНК» ${VERSION}." \
+            "" \
+            "Установка (sideload):" \
+            "- AltStore / Sideloadly: подключите iPhone и установите IPA (бесплатный Apple ID подойдёт, приложение и виджет)." \
+            "- TrollStore (если поддерживается вашей iOS): откройте IPA через TrollStore." \
+            "" \
+            "После установки откройте приложение один раз, чтобы загрузить расписание; виджет настраивается отдельно (сегмент группы, подгруппа, тема, форматы).")
+          gh release create "${GITHUB_REF_NAME}" "$IPA" \
+            --title "Расписание ИНК ${VERSION} (iOS)" \
+            --notes "$NOTES"
