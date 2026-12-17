@@ -48,7 +48,16 @@ jobs:
         run: xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          # Готовый бинарник вместо `brew install` (brew update на раннере идёт минутами).
+          mkdir -p build/tools
+          curl -fsSL -o build/tools/xcodegen.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q build/tools/xcodegen.zip -d build/tools
+          chmod +x build/tools/xcodegen/bin/xcodegen
+          echo "$PWD/build/tools/xcodegen/bin" >> "$GITHUB_PATH"
+          build/tools/xcodegen/bin/xcodegen --version
 
       - name: Parser self-test (swiftc)
         run: |
