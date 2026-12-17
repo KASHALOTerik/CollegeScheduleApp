@@ -1,10 +1,8 @@
 import Foundation
-import Darwin
 
 func check(_ cond: Bool, _ msg: String) {
     if !cond {
-        FileHandle.standardError.write(("FAIL: " + msg + "\n").data(using: .utf8)!)
-        exit(1)
+        fatalError("FAIL: " + msg)
     }
 }
 

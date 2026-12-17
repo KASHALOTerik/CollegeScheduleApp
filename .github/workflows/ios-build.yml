@@ -16,11 +16,26 @@ permissions:
   contents: write
 
 jobs:
-  probe:
+  parser-test:
     runs-on: ubuntu-latest
+    container: swift:6.0
     steps:
-      - name: Probe Linux runner
-        run: echo "linux runner ok; now=$(date -u)"
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Parser self-test (Linux Swift)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          # Top-level code допустим только в файле с именем main.swift.
+          cp ios/Tests/ParserSelfTest.swift build/main.swift
+          swiftc -O \
+            ios/Shared/Models.swift \
+            ios/Shared/DateUtil.swift \
+            ios/Shared/ScheduleParser.swift \
+            ios/Shared/ScheduleCache.swift \
+            build/main.swift \
+            -o build/self-test
+          ./build/self-test samples
   build:
     runs-on: macos-14
     steps:
